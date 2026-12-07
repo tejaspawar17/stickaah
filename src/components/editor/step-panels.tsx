@@ -41,7 +41,7 @@ const FINISH_LABEL: Record<Finish, string> = {
   fabric: "Fabric patch",
 };
 
-const FINISH_SWATCH: Record<Finish, string> = {
+export const FINISH_SWATCH: Record<Finish, string> = {
   glossy: "linear-gradient(135deg, #ff5fa2, #ffc2dc 45%, #ff5fa2)",
   matte: "#d9567f",
   holo: "conic-gradient(#ff5fa2, #ffd23f, #3ddc84, #2f5bff, #b26bff, #ff5fa2)",
@@ -57,7 +57,7 @@ const FINISH_SWATCH: Record<Finish, string> = {
     "repeating-linear-gradient(45deg, #2f5bff 0 2px, #4b72ff 2px 4px)",
 };
 
-const OBJECT_META: Record<BombObject, { label: string; emoji: string }> = {
+export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> = {
   "soda-can": { label: "Soda can", emoji: "🥫" },
   lemon: { label: "Lemon", emoji: "🍋" },
   "traffic-cone": { label: "Traffic cone", emoji: "🚧" },

@@ -1,0 +1,278 @@
+"use client";
+
+import * as React from "react";
+import * as THREE from "three";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import {
+  ContactShadows,
+  Decal,
+  Environment,
+  Lightformer,
+  OrbitControls,
+  RoundedBox,
+} from "@react-three/drei";
+import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { drawSticker } from "@/lib/sticker-art";
+import { finishProps, useFinishMaps } from "./finish-material";
+
+/** Draws the sticker into a canvas texture and redraws when inputs change. */
+function useStickerTexture(borderMm: number, stamp: boolean) {
+  const [state] = React.useState(() => {
+    const canvas = document.createElement("canvas");
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return { canvas, tex };
+  });
+  const [aspect, setAspect] = React.useState(1);
+  React.useEffect(() => {
+    let cancelled = false;
+    // The canvas and texture are long-lived GPU resources, redrawn in place.
+    /* eslint-disable react-hooks/immutability */
+    const draw = () => {
+      if (cancelled) return;
+      drawSticker(state.canvas, { borderMm, stamp, scale: 3 });
+      state.tex.needsUpdate = true;
+      setAspect(state.canvas.width / state.canvas.height);
+    };
+    /* eslint-enable react-hooks/immutability */
+    draw();
+    document.fonts?.ready.then(draw);
+    return () => {
+      cancelled = true;
+    };
+  }, [borderMm, stamp, state]);
+  return { texture: state.tex, aspect };
+}
+
+function Lights() {
+  const key = React.useRef<THREE.PointLight>(null);
+  useFrame(({ pointer }) => {
+    key.current?.position.set(pointer.x * 4, pointer.y * 3, 3);
+  });
+  return (
+    <>
+      <ambientLight intensity={0.35} />
+      <pointLight ref={key} intensity={8} distance={12} color="#ffffff" />
+      <Environment resolution={256}>
+        <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[8, 2, 1]} />
+        <Lightformer form="rect" intensity={4} color="#ff5fa2" position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[4, 6, 1]} />
+        <Lightformer form="rect" intensity={4} color="#2f5bff" position={[5, 0, 2]} rotation-y={-Math.PI / 2} scale={[4, 6, 1]} />
+        <Lightformer form="ring" intensity={3} color="#d4ff3a" position={[0, -3, 4]} scale={2} />
+        <Lightformer form="rect" intensity={3} color="#19b8a6" position={[0, 0, 6]} scale={[3, 3, 1]} />
+      </Environment>
+    </>
+  );
+}
+
+/** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
+function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
+  const group = React.useRef<THREE.Group>(null);
+  const maps = useFinishMaps();
+  const { texture, aspect } = useStickerTexture(borderMm, finish === "stamp");
+  const props = React.useMemo(() => finishProps(finish, maps), [finish, maps]);
+  const viewport = useThree((st) => st.viewport);
+  const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
+  const h = w / aspect;
+
+  useFrame(({ pointer }, dt) => {
+    const g = group.current;
+    if (!g) return;
+    const k = 1 - Math.exp(-dt * 8);
+    g.rotation.x += (-pointer.y * 0.35 - g.rotation.x) * k;
+    g.rotation.y += (pointer.x * 0.45 - g.rotation.y) * k;
+  });
+
+  const layers = 6;
+  return (
+    <group ref={group}>
+      {Array.from({ length: layers }, (_, i) => (
+        <mesh key={i} position-z={-i * 0.004}>
+          <planeGeometry args={[w, h]} />
+          {i === 0 ? (
+            <meshPhysicalMaterial
+              key={finish}
+              map={texture}
+              alphaTest={0.5}
+              side={THREE.FrontSide}
+              {...props}
+            />
+          ) : (
+            <meshStandardMaterial
+              alphaMap={texture}
+              alphaTest={0.5}
+              color={i === layers - 1 ? "#d9d4c7" : "#f4efe3"}
+              roughness={0.9}
+              side={THREE.DoubleSide}
+            />
+          )}
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const DECALS: Record<BombObject, { p: [number, number, number]; s: number; spin: number }[]> = {
+  "soda-can": [
+    { p: [0, 0.25, 0.62], s: 0.95, spin: 0.1 },
+    { p: [0.55, -0.45, 0.3], s: 0.7, spin: -0.3 },
+    { p: [-0.5, -0.35, 0.36], s: 0.65, spin: 0.4 },
+    { p: [-0.3, 0.7, -0.52], s: 0.7, spin: 0.2 },
+  ],
+  lemon: [
+    { p: [0, 0.15, 0.8], s: 0.75, spin: -0.15 },
+    { p: [0.55, -0.35, 0.5], s: 0.55, spin: 0.35 },
+    { p: [-0.45, 0.55, 0.45], s: 0.5, spin: -0.4 },
+  ],
+  "traffic-cone": [
+    { p: [0, 0.05, 0.42], s: 0.55, spin: 0.1 },
+    { p: [0.3, -0.45, 0.45], s: 0.5, spin: -0.3 },
+    { p: [-0.35, -0.3, 0.42], s: 0.45, spin: 0.4 },
+  ],
+  "floppy-disk": [
+    { p: [0, -0.25, 0.04], s: 0.95, spin: -0.08 },
+    { p: [0.45, 0.45, 0.04], s: 0.45, spin: 0.35 },
+  ],
+};
+
+let lemonGeo: THREE.LatheGeometry | null = null;
+/** A lemon silhouette: an ellipsoid body with a small point at each end. */
+function lemonGeometry() {
+  if (lemonGeo) return lemonGeo;
+  const pts: THREE.Vector2[] = [];
+  const N = 80;
+  for (let i = 0; i <= N; i++) {
+    const y = -1.15 + (2.3 * i) / N;
+    const a = Math.abs(y);
+    const body = 0.84 * Math.sqrt(Math.max(0, 1 - (a / 1.0) ** 2));
+    const tip = a > 0.85 ? 0.16 * Math.max(0, 1 - (a - 0.95) / 0.2) : 0;
+    pts.push(new THREE.Vector2(Math.max(body, tip, 0.0001), y));
+  }
+  pts[0].x = 0;
+  pts[N].x = 0;
+  lemonGeo = new THREE.LatheGeometry(pts, 96);
+  lemonGeo.computeVertexNormals();
+  return lemonGeo;
+}
+
+function decalRotation([x, y, z]: [number, number, number], spin: number) {
+  const n = new THREE.Vector3(x, y * 0.4, z).normalize();
+  const m = new THREE.Matrix4().lookAt(n, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+  const e = new THREE.Euler().setFromRotationMatrix(m);
+  e.z += spin;
+  return e;
+}
+
+function StickerDecals({ object, texture, props }: { object: BombObject; texture: THREE.Texture; props: Partial<THREE.MeshPhysicalMaterialParameters> }) {
+  return (
+    <>
+      {DECALS[object].map((d, i) => (
+        <Decal key={`${object}-${i}`} position={d.p} rotation={decalRotation(d.p, d.spin)} scale={[d.s, d.s * 0.875, 1]}>
+          <meshPhysicalMaterial
+            map={texture}
+            transparent
+            alphaTest={0.5}
+            polygonOffset
+            polygonOffsetFactor={-10}
+            depthTest
+            {...props}
+          />
+        </Decal>
+      ))}
+    </>
+  );
+}
+
+function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
+  const maps = useFinishMaps();
+  const { texture } = useStickerTexture(borderMm, finish === "stamp");
+  const props = React.useMemo(() => finishProps(finish, maps), [finish, maps]);
+  const decals = <StickerDecals object={object} texture={texture} props={props} />;
+
+  switch (object) {
+    case "soda-can":
+      return (
+        <group position-y={0.1}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.62, 0.62, 1.9, 96, 1]} />
+            <meshPhysicalMaterial color="#c9cbd1" metalness={1} roughness={0.22} clearcoat={0.4} />
+            {decals}
+          </mesh>
+          <mesh position-y={1.0}>
+            <cylinderGeometry args={[0.5, 0.62, 0.1, 96]} />
+            <meshPhysicalMaterial color="#b9bbc2" metalness={1} roughness={0.3} />
+          </mesh>
+          <mesh position-y={-1.0}>
+            <cylinderGeometry args={[0.62, 0.52, 0.1, 96]} />
+            <meshPhysicalMaterial color="#b9bbc2" metalness={1} roughness={0.3} />
+          </mesh>
+        </group>
+      );
+    case "lemon":
+      return (
+        <group rotation-z={0.35}>
+          <mesh castShadow geometry={lemonGeometry()}>
+            <meshPhysicalMaterial
+              color="#f3c81c"
+              roughness={0.5}
+              clearcoat={0.25}
+              normalMap={maps.grain}
+              normalScale={new THREE.Vector2(0.15, 0.15)}
+            />
+            {decals}
+          </mesh>
+        </group>
+      );
+    case "traffic-cone":
+      return (
+        <group position-y={-0.1}>
+          <mesh position-y={0.15} castShadow>
+            <coneGeometry args={[0.72, 1.9, 96, 1, true]} />
+            <meshPhysicalMaterial color="#ff5a1f" roughness={0.45} clearcoat={0.5} side={THREE.DoubleSide} />
+            {decals}
+          </mesh>
+          <RoundedBox args={[1.8, 0.12, 1.8]} radius={0.05} position-y={-0.85}>
+            <meshPhysicalMaterial color="#ff5a1f" roughness={0.5} />
+          </RoundedBox>
+        </group>
+      );
+    case "floppy-disk":
+      return (
+        <group rotation={[-0.25, 0.3, 0.08]}>
+          <RoundedBox args={[1.9, 1.9, 0.07]} radius={0.03} castShadow>
+            <meshPhysicalMaterial color="#ff2e55" roughness={0.35} clearcoat={0.6} transmission={0.25} thickness={0.1} />
+            {decals}
+          </RoundedBox>
+          <mesh position={[0.1, 0.62, 0.04]}>
+            <boxGeometry args={[1, 0.62, 0.02]} />
+            <meshPhysicalMaterial color="#d9dadf" metalness={1} roughness={0.28} />
+          </mesh>
+        </group>
+      );
+  }
+}
+
+export default function StickerScene() {
+  const { step, finish, borderMm, object } = useEditor();
+  const bomb = step === "bomb";
+  return (
+    <Canvas
+      key={bomb ? "bomb" : "tilt"}
+      dpr={[1, 2]}
+      camera={{ position: [0, 0, bomb ? 4.6 : 4], fov: 35 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      shadows
+    >
+      <Lights />
+      {bomb ? (
+        <>
+          <BombedObject object={object} finish={finish} borderMm={borderMm} />
+          <OrbitControls enablePan={false} minDistance={3} maxDistance={7} autoRotate autoRotateSpeed={0.8} />
+        </>
+      ) : (
+        <TiltingSticker finish={finish} borderMm={borderMm} />
+      )}
+      <ContactShadows position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} />
+    </Canvas>
+  );
+}

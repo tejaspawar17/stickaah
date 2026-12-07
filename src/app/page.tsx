@@ -1,5 +1,5 @@
-import { EditorShell } from "@/components/editor/editor-shell";
+import { Studio } from "@/components/studio/studio";
 
 export default function Home() {
-  return <EditorShell />;
+  return <Studio />;
 }
