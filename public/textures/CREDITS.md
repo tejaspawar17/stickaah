@@ -1,3 +1,12 @@
 # Texture credits
 
-All textures in this folder are CC0 (public domain) scans, free to use with no attribution required. Sources are listed here anyway.
+All textures here are CC0 (public domain) 1K scans. Attribution is not required, but here are the sources. Normal maps use the OpenGL convention.
+
+| Files | Asset | Source |
+| --- | --- | --- |
+| fabric_diff, fabric_nor, fabric_rough, fabric_disp | Rough Linen | [Poly Haven](https://polyhaven.com/a/rough_linen) |
+| paper_diff, paper_nor | Paper001 | [ambientCG](https://ambientcg.com/view?id=Paper001) |
+| crumpled_diff, crumpled_nor, crumpled_rough, crumpled_disp | Paper003 | [ambientCG](https://ambientcg.com/view?id=Paper003) |
+| foil_nor | Foil001 | [ambientCG](https://ambientcg.com/view?id=Foil001) |
+
+Licences: [Poly Haven](https://polyhaven.com/license), [ambientCG](https://docs.ambientcg.com/license/).

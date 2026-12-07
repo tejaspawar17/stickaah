@@ -18,10 +18,10 @@ export type TextureSet = {
 
 export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
   fabric: {
-    overlay: { src: "/textures/fabric_diff.jpg", blend: "multiply", opacity: 0.55, tile: 3 },
-    displace: { src: "/textures/fabric_disp.jpg", strength: 2.5, tile: 3 },
-    normal: { src: "/textures/fabric_nor.jpg", tile: 3, scale: 1.2 },
-    roughness: { src: "/textures/fabric_rough.jpg", tile: 3 },
+    overlay: { src: "/textures/fabric_diff.jpg", blend: "overlay", opacity: 1, tile: 1.5 },
+    displace: { src: "/textures/fabric_disp.jpg", strength: 4, tile: 1.5 },
+    normal: { src: "/textures/fabric_nor.jpg", tile: 1.5, scale: 2 },
+    roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },
   },
   paper: {
     overlay: { src: "/textures/paper_diff.jpg", blend: "multiply", opacity: 0.7, tile: 1 },
