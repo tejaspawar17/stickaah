@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Stickaah design tokens
+ * Direction from the mood board: stickers on black, saturated print colours,
+ * white die-cut borders, holo foil, retro objects. The UI stays quiet and dark
+ * so the stickers are the loudest thing on screen.
+ */
+:root {
+  /* Surfaces: near-black, slightly warm */
+  --background: #0b0b0c;
+  --surface: #141416;
+  --surface-raised: #1c1c1f;
+  --surface-sunken: #08080a;
+  --border: #2a2a2e;
+  --border-strong: #3a3a40;
+
+  /* Text */
+  --foreground: #f4f3ef;
+  --muted: #9a9994;
+  --subtle: #64635f;
+
+  /* Accent: acid lime from the stamp reference */
+  --accent: #d4ff3a;
+  --accent-foreground: #0b0b0c;
+
+  /* Sticker palette: sample stickers, chips and highlights */
+  --sticker-lemon: #ffd23f;
+  --sticker-pink: #ff5fa2;
+  --sticker-cobalt: #2f5bff;
+  --sticker-tomato: #ff4b33;
+  --sticker-teal: #19b8a6;
+  --sticker-lime: #d4ff3a;
+  --sticker-paper: #fbf7ec;
+
+  /* Feedback */
+  --danger: #ff4b33;
+  --success: #3ddc84;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-sticker-lemon: var(--sticker-lemon);
+  --color-sticker-pink: var(--sticker-pink);
+  --color-sticker-cobalt: var(--sticker-cobalt);
+  --color-sticker-tomato: var(--sticker-tomato);
+  --color-sticker-teal: var(--sticker-teal);
+  --color-sticker-lime: var(--sticker-lime);
+  --color-sticker-paper: var(--sticker-paper);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle dot grid behind the canvas, like a cutting mat */
+.canvas-grid {
+  background-color: var(--surface-sunken);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgb(255 255 255 / 0.07) 1px,
+    transparent 0
+  );
+  background-size: 22px 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
