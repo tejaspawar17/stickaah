@@ -24,7 +24,13 @@ function makeMaps() {
   };
 }
 
-export type Scans = { normal?: THREE.Texture; normalScale?: number; roughness?: THREE.Texture };
+export type Scans = {
+  normal?: THREE.Texture;
+  normalScale?: number;
+  roughness?: THREE.Texture;
+  displacement?: THREE.Texture;
+  displacementScale?: number;
+};
 
 /** Loads the scanned normal and roughness maps for a finish, if present. */
 export function useScanMaps(finish: Finish): Scans {
@@ -46,8 +52,16 @@ export function useScanMaps(finish: Finish): Scans {
     Promise.all([
       set?.normal ? load(set.normal.src, set.normal.tile) : undefined,
       set?.roughness ? load(set.roughness.src, set.roughness.tile) : undefined,
-    ]).then(([normal, roughness]) => {
-      if (!cancelled) setScans({ normal, normalScale: set?.normal?.scale, roughness });
+      set?.displace ? load(set.displace.src, set.displace.tile) : undefined,
+    ]).then(([normal, roughness, displacement]) => {
+      if (!cancelled)
+        setScans({
+          normal,
+          normalScale: set?.normal?.scale,
+          roughness,
+          displacement,
+          displacementScale: set?.displace ? set.displace.strength * 0.006 : 0,
+        });
     });
     return () => {
       cancelled = true;
@@ -90,6 +104,11 @@ export function finishProps(
     base.normalScale = new THREE.Vector2(s, s);
   }
   if (scans.roughness) base.roughnessMap = scans.roughness;
+  if (scans.displacement) {
+    base.displacementMap = scans.displacement;
+    base.displacementScale = scans.displacementScale ?? 0.02;
+    base.displacementBias = -(scans.displacementScale ?? 0.02) / 2;
+  }
   return base;
 }
 

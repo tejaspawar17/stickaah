@@ -12,6 +12,7 @@ import {
   RoundedBox,
 } from "@react-three/drei";
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { Bloom, EffectComposer, N8AO, Noise, Vignette } from "@react-three/postprocessing";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
@@ -104,7 +105,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
     <group ref={group}>
       {Array.from({ length: layers }, (_, i) => (
         <mesh key={i} position-z={-i * 0.004}>
-          <planeGeometry args={[w, h]} />
+          <planeGeometry args={i === 0 ? [w, h, 240, 210] : [w, h]} />
           {i === 0 ? (
             <meshPhysicalMaterial
               key={finish}
@@ -290,6 +291,12 @@ export default function StickerScene() {
         <TiltingSticker finish={finish} borderMm={borderMm} />
       )}
       <ContactShadows position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} />
+      <EffectComposer multisampling={4}>
+        <N8AO aoRadius={0.4} intensity={bomb ? 1.6 : 0.8} distanceFalloff={0.6} quality="medium" />
+        <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.2} intensity={0.55} />
+        <Noise opacity={0.035} premultiply />
+        <Vignette offset={0.32} darkness={0.55} />
+      </EffectComposer>
     </Canvas>
   );
 }
