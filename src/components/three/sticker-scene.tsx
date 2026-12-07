@@ -12,11 +12,16 @@ import {
   RoundedBox,
 } from "@react-three/drei";
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
-import { drawSticker } from "@/lib/sticker-art";
-import { finishProps, useFinishMaps } from "./finish-material";
+import { applyMockup, drawSticker } from "@/lib/sticker-art";
+import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
+import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
-/** Draws the sticker into a canvas texture and redraws when inputs change. */
-function useStickerTexture(borderMm: number, stamp: boolean) {
+/**
+ * Draws the sticker into a canvas texture, applies the finish's mockup
+ * layers (displace + blended photo texture) and redraws when inputs change.
+ */
+function useStickerTexture(borderMm: number, finish: Finish) {
+  const stamp = finish === "stamp";
   const [state] = React.useState(() => {
     const canvas = document.createElement("canvas");
     const tex = new THREE.CanvasTexture(canvas);
@@ -29,9 +34,19 @@ function useStickerTexture(borderMm: number, stamp: boolean) {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
     /* eslint-disable react-hooks/immutability */
-    const draw = () => {
+    const set = TEXTURE_SETS[finish];
+    const draw = async () => {
+      if (cancelled) return;
+      const [overlay, displace] = await Promise.all([
+        set?.overlay ? loadImage(set.overlay.src) : null,
+        set?.displace ? loadImage(set.displace.src) : null,
+      ]);
       if (cancelled) return;
       drawSticker(state.canvas, { borderMm, stamp, scale: 3 });
+      applyMockup(state.canvas, {
+        overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
+        displace: displace && set?.displace ? { ...set.displace, img: displace } : undefined,
+      });
       state.tex.needsUpdate = true;
       setAspect(state.canvas.width / state.canvas.height);
     };
@@ -41,7 +56,7 @@ function useStickerTexture(borderMm: number, stamp: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, stamp, state]);
+  }, [borderMm, stamp, finish, state]);
   return { texture: state.tex, aspect };
 }
 
@@ -69,8 +84,9 @@ function Lights() {
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
   const maps = useFinishMaps();
-  const { texture, aspect } = useStickerTexture(borderMm, finish === "stamp");
-  const props = React.useMemo(() => finishProps(finish, maps), [finish, maps]);
+  const { texture, aspect } = useStickerTexture(borderMm, finish);
+  const scans = useScanMaps(finish);
+  const props = React.useMemo(() => finishProps(finish, maps, scans), [finish, maps, scans]);
   const viewport = useThree((st) => st.viewport);
   const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
   const h = w / aspect;
@@ -185,8 +201,9 @@ function StickerDecals({ object, texture, props }: { object: BombObject; texture
 
 function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const maps = useFinishMaps();
-  const { texture } = useStickerTexture(borderMm, finish === "stamp");
-  const props = React.useMemo(() => finishProps(finish, maps), [finish, maps]);
+  const { texture } = useStickerTexture(borderMm, finish);
+  const scans = useScanMaps(finish);
+  const props = React.useMemo(() => finishProps(finish, maps, scans), [finish, maps, scans]);
   const decals = <StickerDecals object={object} texture={texture} props={props} />;
 
   switch (object) {

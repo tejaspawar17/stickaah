@@ -116,3 +116,84 @@ function drawArtwork(ctx: CanvasRenderingContext2D, paper: string, withStar: boo
   ctx.fillText("PEEL · STICK · BOMB", 195, 236);
   ctx.letterSpacing = "0px";
 }
+
+function tiledPattern(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  w: number,
+  h: number,
+  tile: number,
+) {
+  const pattern = ctx.createPattern(img, "repeat")!;
+  const s = w / tile / img.width;
+  pattern.setTransform(new DOMMatrix().scale(s, s));
+  return pattern;
+}
+
+/**
+ * Applies a mockup texture set to an already drawn sticker, the way a
+ * Photoshop mockup does it: displace the art with a height map, blend a
+ * photo texture on top, then clip everything back to the die-cut shape.
+ */
+export function applyMockup(
+  canvas: HTMLCanvasElement,
+  layers: {
+    overlay?: { img: HTMLImageElement; blend: GlobalCompositeOperation; opacity: number; tile: number };
+    displace?: { img: HTMLImageElement; strength: number; tile: number };
+  },
+) {
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  // Keep the die-cut silhouette to clip against at the end
+  const mask = document.createElement("canvas");
+  mask.width = w;
+  mask.height = h;
+  mask.getContext("2d")!.drawImage(canvas, 0, 0);
+
+  if (layers.displace) {
+    const hm = document.createElement("canvas");
+    hm.width = w;
+    hm.height = h;
+    const hctx = hm.getContext("2d")!;
+    hctx.fillStyle = tiledPattern(hctx, layers.displace.img, w, h, layers.displace.tile);
+    hctx.fillRect(0, 0, w, h);
+    const height = hctx.getImageData(0, 0, w, h).data;
+    const src = ctx.getImageData(0, 0, w, h);
+    const out = ctx.createImageData(w, h);
+    const k = (layers.displace.strength * w) / 1200 / 255;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const xr = Math.min(w - 1, x + 1), xl = Math.max(0, x - 1);
+        const yd = Math.min(h - 1, y + 1), yu = Math.max(0, y - 1);
+        const dx = (height[(y * w + xr) * 4] - height[(y * w + xl) * 4]) * k * 4;
+        const dy = (height[(yd * w + x) * 4] - height[(yu * w + x) * 4]) * k * 4;
+        const sx = Math.min(w - 1, Math.max(0, Math.round(x + dx)));
+        const sy = Math.min(h - 1, Math.max(0, Math.round(y + dy)));
+        const j = (sy * w + sx) * 4;
+        out.data[i] = src.data[j];
+        out.data[i + 1] = src.data[j + 1];
+        out.data[i + 2] = src.data[j + 2];
+        out.data[i + 3] = src.data[i + 3];
+      }
+    }
+    ctx.putImageData(out, 0, 0);
+  }
+
+  if (layers.overlay) {
+    ctx.save();
+    ctx.globalCompositeOperation = layers.overlay.blend;
+    ctx.globalAlpha = layers.overlay.opacity;
+    ctx.fillStyle = tiledPattern(ctx, layers.overlay.img, w, h, layers.overlay.tile);
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // Clip back to the die-cut shape
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(mask, 0, 0);
+  ctx.restore();
+}

@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as THREE from "three";
 import type { Finish } from "@/lib/editor-store";
+import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import {
   creaseNormal,
   speckleNormal,
@@ -21,6 +22,38 @@ function makeMaps() {
     stitch: stitchNormal(),
     swirl: swirlMap(),
   };
+}
+
+export type Scans = { normal?: THREE.Texture; normalScale?: number; roughness?: THREE.Texture };
+
+/** Loads the scanned normal and roughness maps for a finish, if present. */
+export function useScanMaps(finish: Finish): Scans {
+  const [scans, setScans] = React.useState<Scans>({});
+  React.useEffect(() => {
+    let cancelled = false;
+    const set = TEXTURE_SETS[finish];
+    const load = (src: string, tile: number, color = false) =>
+      loadImage(src).then((img) => {
+        if (!img) return undefined;
+        const t = new THREE.Texture(img);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(tile, tile);
+        t.anisotropy = 8;
+        if (color) t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        return t;
+      });
+    Promise.all([
+      set?.normal ? load(set.normal.src, set.normal.tile) : undefined,
+      set?.roughness ? load(set.roughness.src, set.roughness.tile) : undefined,
+    ]).then(([normal, roughness]) => {
+      if (!cancelled) setScans({ normal, normalScale: set?.normal?.scale, roughness });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [finish]);
+  return scans;
 }
 
 let shared: Maps | null = null;
@@ -46,6 +79,21 @@ function tiled(tex: THREE.Texture, repeat: number) {
  * weave normal map for fabric, crease normals for crumpled vinyl.
  */
 export function finishProps(
+  finish: Finish,
+  maps: Maps,
+  scans: Scans = {},
+): Partial<THREE.MeshPhysicalMaterialParameters> {
+  const base = proceduralProps(finish, maps);
+  if (scans.normal) {
+    const s = scans.normalScale ?? 1;
+    base.normalMap = scans.normal;
+    base.normalScale = new THREE.Vector2(s, s);
+  }
+  if (scans.roughness) base.roughnessMap = scans.roughness;
+  return base;
+}
+
+function proceduralProps(
   finish: Finish,
   maps: Maps,
 ): Partial<THREE.MeshPhysicalMaterialParameters> {
