@@ -42,22 +42,44 @@ export const KNOBS: Knob[] = [
   { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1.4 },
 ];
 
-export type TypePair = {
+export type DisplayFont = {
   id: string;
   name: string;
   note: string;
-  ui: string;
-  display: string;
+  cssVar: string;
   weight: number;
   tracking: string;
 };
+export type UiFont = { id: string; name: string; note: string; cssVar: string };
 
-export const TYPE_PAIRS: TypePair[] = [
-  { id: "geist-bricolage", name: "Geist + Bricolage", note: "Current. Chunky, friendly grotesk", ui: "--font-geist-sans", display: "--font-bricolage", weight: 800, tracking: "-0.025em" },
-  { id: "inter-instrument", name: "Inter Tight + Instrument Serif", note: "Serif + sans. Editorial, very current", ui: "--font-inter-tight", display: "--font-instrument-serif", weight: 400, tracking: "-0.01em" },
-  { id: "geist-fraunces", name: "Geist + Fraunces", note: "Serif + sans. Soft, warm, a bit retro", ui: "--font-geist-sans", display: "--font-fraunces", weight: 600, tracking: "-0.02em" },
-  { id: "dm-pair", name: "DM Sans + DM Serif Display", note: "Serif + sans. High-contrast classic", ui: "--font-dm-sans", display: "--font-dm-serif", weight: 400, tracking: "-0.01em" },
-  { id: "manrope-unbounded", name: "Manrope + Unbounded", note: "Wide and bubbly, sticker-like", ui: "--font-manrope", display: "--font-unbounded", weight: 700, tracking: "-0.03em" },
+/** Headings and the logo. Any of these can go with any interface font. */
+export const DISPLAY_FONTS: DisplayFont[] = [
+  { id: "bricolage", name: "Bricolage Grotesque", note: "Chunky, friendly grotesk (current)", cssVar: "--font-bricolage", weight: 800, tracking: "-0.025em" },
+  { id: "instrument-serif", name: "Instrument Serif", note: "Editorial serif, very current", cssVar: "--font-instrument-serif", weight: 400, tracking: "-0.01em" },
+  { id: "fraunces", name: "Fraunces", note: "Soft, warm, a bit retro", cssVar: "--font-fraunces", weight: 600, tracking: "-0.02em" },
+  { id: "dm-serif", name: "DM Serif Display", note: "High-contrast classic", cssVar: "--font-dm-serif", weight: 400, tracking: "-0.01em" },
+  { id: "gloock", name: "Gloock", note: "Heavy, fashion-magazine serif", cssVar: "--font-gloock", weight: 400, tracking: "-0.01em" },
+  { id: "young-serif", name: "Young Serif", note: "Friendly old-style serif", cssVar: "--font-young-serif", weight: 400, tracking: "-0.01em" },
+  { id: "unbounded", name: "Unbounded", note: "Wide and bubbly, sticker-like", cssVar: "--font-unbounded", weight: 700, tracking: "-0.03em" },
+  { id: "syne", name: "Syne", note: "Arty, stretched, gallery feel", cssVar: "--font-syne", weight: 800, tracking: "-0.02em" },
+  { id: "space-grotesk", name: "Space Grotesk", note: "Quirky tech grotesk", cssVar: "--font-space-grotesk", weight: 700, tracking: "-0.03em" },
+  { id: "archivo-black", name: "Archivo Black", note: "Poster-bold, punchy", cssVar: "--font-archivo-black", weight: 400, tracking: "-0.02em" },
+  { id: "bagel", name: "Bagel Fat One", note: "Puffy, sticker-shop fun", cssVar: "--font-bagel", weight: 400, tracking: "0em" },
+  { id: "climate", name: "Climate Crisis", note: "Melting display, very loud", cssVar: "--font-climate", weight: 400, tracking: "-0.02em" },
+  { id: "big-shoulders", name: "Big Shoulders", note: "Tall, condensed, street signage", cssVar: "--font-big-shoulders", weight: 800, tracking: "0em" },
+  { id: "familjen", name: "Familjen Grotesk", note: "Swiss with a twist", cssVar: "--font-familjen", weight: 700, tracking: "-0.02em" },
+];
+
+/** Everything else: buttons, labels, body text. */
+export const UI_FONTS: UiFont[] = [
+  { id: "geist-sans", name: "Geist", note: "Clean, Vercel-like (current)", cssVar: "--font-geist-sans" },
+  { id: "inter-tight", name: "Inter Tight", note: "Neutral, compact, the safe pro choice", cssVar: "--font-inter-tight" },
+  { id: "dm-sans", name: "DM Sans", note: "Soft geometric", cssVar: "--font-dm-sans" },
+  { id: "manrope", name: "Manrope", note: "Rounded, modern", cssVar: "--font-manrope" },
+  { id: "jakarta", name: "Plus Jakarta Sans", note: "Friendly, startup-y", cssVar: "--font-jakarta" },
+  { id: "figtree", name: "Figtree", note: "Warm and very readable", cssVar: "--font-figtree" },
+  { id: "onest", name: "Onest", note: "Crisp, slightly technical", cssVar: "--font-onest" },
+  { id: "space-grotesk", name: "Space Grotesk", note: "Quirky, matches a techy display", cssVar: "--font-space-grotesk" },
 ];
 
 export type SpringName = "snappy" | "smooth" | "bouncy";
@@ -80,8 +102,10 @@ const knobDefaults = Object.fromEntries(KNOBS.map((k) => [k.id, k.value])) as Re
 type TokenState = {
   knobs: Record<KnobId, number>;
   springs: Record<SpringName, SpringValues>;
-  typePair: string;
-  setTypePair: (id: string) => void;
+  displayFont: string;
+  uiFont: string;
+  setDisplayFont: (id: string) => void;
+  setUiFont: (id: string) => void;
   setKnob: (id: KnobId, value: number) => void;
   setSpring: (name: SpringName, patch: Partial<SpringValues>) => void;
   reset: () => void;
@@ -92,14 +116,16 @@ export const useDesignTokens = create<TokenState>()(
     (set) => ({
       knobs: knobDefaults,
       springs: SPRING_DEFAULTS,
-      typePair: TYPE_PAIRS[0].id,
-      setTypePair: (typePair) => set({ typePair }),
+      displayFont: DISPLAY_FONTS[0].id,
+      uiFont: UI_FONTS[0].id,
+      setDisplayFont: (displayFont) => set({ displayFont }),
+      setUiFont: (uiFont) => set({ uiFont }),
       setKnob: (id, value) => set((s) => ({ knobs: { ...s.knobs, [id]: value } })),
       setSpring: (name, patch) =>
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
-      reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, typePair: TYPE_PAIRS[0].id }),
+      reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id }),
     }),
-    { name: "stickaah-design-tokens", version: 1 },
+    { name: "stickaah-design-tokens", version: 2, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id }) as TokenState },
   ),
 );
 
@@ -115,11 +141,12 @@ export function knobCss(id: KnobId, value: number) {
 }
 
 /** The current values as text, ready to paste back to Claude. */
-export function exportTokens(state: Pick<TokenState, "knobs" | "springs" | "typePair">) {
-  const pair = TYPE_PAIRS.find((p) => p.id === state.typePair) ?? TYPE_PAIRS[0];
+export function exportTokens(state: Pick<TokenState, "knobs" | "springs" | "displayFont" | "uiFont">) {
+  const d = DISPLAY_FONTS.find((f) => f.id === state.displayFont) ?? DISPLAY_FONTS[0];
+  const u = UI_FONTS.find((f) => f.id === state.uiFont) ?? UI_FONTS[0];
   const lines = KNOBS.map((k) => `--${k.id}: ${knobCss(k.id, state.knobs[k.id])};`);
   const springs = (Object.keys(state.springs) as SpringName[]).map(
     (n) => `${n}: stiffness ${state.springs[n].stiffness}, damping ${state.springs[n].damping}`,
   );
-  return ["Stickaah tokens", `Type: ${pair.name}`, ...lines, "", "Springs", ...springs].join("\n");
+  return ["Stickaah tokens", `Display font: ${d.name}`, `Interface font: ${u.name}`, ...lines, "", "Springs", ...springs].join("\n");
 }

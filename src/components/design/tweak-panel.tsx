@@ -8,7 +8,8 @@ import { Slider } from "@/components/ui/slider";
 import {
   KNOBS,
   SPRING_USE,
-  TYPE_PAIRS,
+  DISPLAY_FONTS,
+  UI_FONTS,
   exportTokens,
   knobCss,
   useDesignTokens,
@@ -68,6 +69,45 @@ function SpringPreview({ name }: { name: SpringName }) {
   );
 }
 
+function FontList({
+  title,
+  hint,
+  fonts,
+  value,
+  onChange,
+  sample,
+}: {
+  title: string;
+  hint: string;
+  fonts: { id: string; name: string; note: string; cssVar: string }[];
+  value: string;
+  onChange: (id: string) => void;
+  sample: (f: { id: string; name: string; note: string; cssVar: string }) => React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2" role="radiogroup" aria-label={title}>
+      <div className="flex items-baseline justify-between">
+        <h3 className="text-caption font-semibold tracking-wide text-subtle uppercase">{title}</h3>
+        <span className="text-caption text-subtle">{hint}</span>
+      </div>
+      {fonts.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          role="radio"
+          aria-checked={value === f.id}
+          onClick={() => onChange(f.id)}
+          className="flex flex-col gap-0.5 rounded-[var(--radius-md)] border border-hairline px-3 py-2 text-left transition-[border-color,transform] duration-150 outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] aria-checked:!border-accent aria-checked:bg-white/[0.04]"
+        >
+          {sample(f)}
+          <span className="text-footnote">{f.name}</span>
+          <span className="text-caption text-subtle">{f.note}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 export function TweakPanel() {
   const [open, setOpen] = React.useState(false);
   // Open by default on wide screens only, so it never covers a phone screen.
@@ -76,11 +116,11 @@ export function TweakPanel() {
     if (window.matchMedia("(min-width: 1024px)").matches) setOpen(true);
   }, []);
   const [copied, setCopied] = React.useState(false);
-  const { knobs, springs, typePair, setTypePair, setKnob, setSpring, reset } = useDesignTokens();
+  const { knobs, springs, displayFont, uiFont, setDisplayFont, setUiFont, setKnob, setSpring, reset } = useDesignTokens();
   const smooth = useSpring("smooth");
 
   const copy = async () => {
-    await navigator.clipboard.writeText(exportTokens({ knobs, springs, typePair }));
+    await navigator.clipboard.writeText(exportTokens({ knobs, springs, displayFont, uiFont }));
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
@@ -112,30 +152,33 @@ export function TweakPanel() {
             </header>
 
             <div className="flex flex-col gap-6 overflow-y-auto px-4 py-4">
-              <section className="flex flex-col gap-2" role="radiogroup" aria-label="Type pair">
-                <h3 className="text-caption font-semibold tracking-wide text-subtle uppercase">Type</h3>
-                {TYPE_PAIRS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={typePair === p.id}
-                    onClick={() => setTypePair(p.id)}
-                    className="flex flex-col gap-0.5 rounded-[var(--radius-md)] border border-hairline px-3 py-2 text-left transition-[border-color,transform] duration-150 outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] aria-checked:!border-accent aria-checked:bg-white/[0.04]"
+              <FontList
+                title="Display font"
+                hint="Logo and headings"
+                fonts={DISPLAY_FONTS}
+                value={displayFont}
+                onChange={setDisplayFont}
+                sample={(f) => (
+                  <span
+                    className="text-title-3 leading-tight"
+                    style={{ fontFamily: `var(${f.cssVar})`, fontWeight: (f as (typeof DISPLAY_FONTS)[number]).weight, letterSpacing: (f as (typeof DISPLAY_FONTS)[number]).tracking }}
                   >
-                    <span
-                      className="text-title-3 leading-tight"
-                      style={{ fontFamily: `var(${p.display})`, fontWeight: p.weight, letterSpacing: p.tracking }}
-                    >
-                      Peel. Stick.
-                    </span>
-                    <span className="text-footnote" style={{ fontFamily: `var(${p.ui})` }}>
-                      {p.name}
-                    </span>
-                    <span className="text-caption text-subtle">{p.note}</span>
-                  </button>
-                ))}
-              </section>
+                    Peel. Stick.
+                  </span>
+                )}
+              />
+              <FontList
+                title="Interface font"
+                hint="Buttons, labels, body"
+                fonts={UI_FONTS}
+                value={uiFont}
+                onChange={setUiFont}
+                sample={(f) => (
+                  <span className="text-body" style={{ fontFamily: `var(${f.cssVar})` }}>
+                    Add art · Pick a finish · 6 mm
+                  </span>
+                )}
+              />
 
               {groups.map((g) => (
                 <section key={g} className="flex flex-col gap-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { KNOBS, TYPE_PAIRS, knobCss, useDesignTokens } from "@/lib/design-tokens";
+import { DISPLAY_FONTS, KNOBS, UI_FONTS, knobCss, useDesignTokens } from "@/lib/design-tokens";
 
 /** Writes tweaked knob values onto <html>, so every screen picks them up. */
 export function TokenSync() {
@@ -14,19 +14,21 @@ export function TokenSync() {
     }
   }, [knobs]);
 
-  const typePair = useDesignTokens((s) => s.typePair);
+  const displayFont = useDesignTokens((s) => s.displayFont);
+  const uiFont = useDesignTokens((s) => s.uiFont);
   React.useEffect(() => {
     const root = document.documentElement;
-    const pair = TYPE_PAIRS.find((p) => p.id === typePair) ?? TYPE_PAIRS[0];
-    if (pair.id === TYPE_PAIRS[0].id) {
-      for (const v of ["--font-ui", "--display-font", "--display-weight", "--display-tracking"]) root.style.removeProperty(v);
-      root.style.removeProperty("--font-display");
-      return;
+    const d = DISPLAY_FONTS.find((f) => f.id === displayFont) ?? DISPLAY_FONTS[0];
+    const u = UI_FONTS.find((f) => f.id === uiFont) ?? UI_FONTS[0];
+    if (d.id === DISPLAY_FONTS[0].id) {
+      for (const v of ["--font-display", "--display-weight", "--display-tracking"]) root.style.removeProperty(v);
+    } else {
+      root.style.setProperty("--font-display", `var(${d.cssVar})`);
+      root.style.setProperty("--display-weight", String(d.weight));
+      root.style.setProperty("--display-tracking", d.tracking);
     }
-    root.style.setProperty("--font-ui", `var(${pair.ui})`);
-    root.style.setProperty("--font-display", `var(${pair.display})`);
-    root.style.setProperty("--display-weight", String(pair.weight));
-    root.style.setProperty("--display-tracking", pair.tracking);
-  }, [typePair]);
+    if (u.id === UI_FONTS[0].id) root.style.removeProperty("--font-ui");
+    else root.style.setProperty("--font-ui", `var(${u.cssVar})`);
+  }, [displayFont, uiFont]);
   return null;
 }
