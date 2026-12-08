@@ -15,7 +15,8 @@ export type KnobId =
   | "radius-sm"
   | "radius-md"
   | "radius-lg"
-  | "radius-xl";
+  | "radius-xl"
+  | "corner-smoothing";
 
 export type Knob = {
   id: KnobId;
@@ -38,6 +39,7 @@ export const KNOBS: Knob[] = [
   { id: "radius-md", label: "Medium radius", group: "Shape", min: 0, max: 24, step: 1, unit: "px", value: 12 },
   { id: "radius-lg", label: "Large radius", group: "Shape", min: 0, max: 36, step: 1, unit: "px", value: 20 },
   { id: "radius-xl", label: "XL radius", group: "Shape", min: 0, max: 48, step: 1, unit: "px", value: 28 },
+  { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1.4 },
 ];
 
 export type TypePair = {

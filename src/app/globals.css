@@ -70,6 +70,8 @@
   --glass-border: 0.09;
   --glass-highlight: 0.06;
   --shadow-strength: 1;
+  /* Apple-style continuous corners: 1 = plain round, 2 = squircle */
+  --corner-smoothing: 1.4;
 
   /* ============================================================
    * Level 2: semantic. What a value means. Components use these.
@@ -243,6 +245,19 @@ body {
   color: var(--foreground);
   font-family: var(--font-ui), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Continuous ("squircle") corners, like Apple's. The curve eases into the
+ * straight edge instead of meeting it abruptly. Browsers without
+ * corner-shape (Safari and Firefox today) keep normal rounded corners.
+ */
+@supports (corner-shape: superellipse(2)) {
+  *,
+  *::before,
+  *::after {
+    corner-shape: superellipse(var(--corner-smoothing));
+  }
 }
 
 /* Display text follows the chosen pair's weight (serifs look best at 400) */
