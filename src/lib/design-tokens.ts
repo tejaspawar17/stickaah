@@ -30,16 +30,16 @@ export type Knob = {
 };
 
 export const KNOBS: Knob[] = [
-  { id: "glass-blur", label: "Blur", group: "Glass", min: 0, max: 60, step: 1, unit: "px", value: 24 },
-  { id: "glass-tint", label: "Tint", group: "Glass", min: 0.2, max: 1, step: 0.01, unit: "", value: 0.62 },
+  { id: "glass-blur", label: "Blur", group: "Glass", min: 0, max: 60, step: 1, unit: "px", value: 34 },
+  { id: "glass-tint", label: "Tint", group: "Glass", min: 0.2, max: 1, step: 0.01, unit: "", value: 0.79 },
   { id: "glass-border", label: "Edge line", group: "Glass", min: 0, max: 0.3, step: 0.01, unit: "", value: 0.09 },
   { id: "glass-highlight", label: "Top highlight", group: "Glass", min: 0, max: 0.3, step: 0.01, unit: "", value: 0.06 },
-  { id: "shadow-strength", label: "Shadow", group: "Glass", min: 0, max: 2, step: 0.05, unit: "", value: 1 },
+  { id: "shadow-strength", label: "Shadow", group: "Glass", min: 0, max: 2, step: 0.05, unit: "", value: 0.95 },
   { id: "radius-sm", label: "Small radius", group: "Shape", min: 0, max: 16, step: 1, unit: "px", value: 8 },
   { id: "radius-md", label: "Medium radius", group: "Shape", min: 0, max: 24, step: 1, unit: "px", value: 12 },
   { id: "radius-lg", label: "Large radius", group: "Shape", min: 0, max: 36, step: 1, unit: "px", value: 20 },
   { id: "radius-xl", label: "XL radius", group: "Shape", min: 0, max: 48, step: 1, unit: "px", value: 28 },
-  { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1.4 },
+  { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1 },
 ];
 
 export type DisplayFont = {
@@ -54,8 +54,8 @@ export type UiFont = { id: string; name: string; note: string; cssVar: string };
 
 /** Headings and the logo. Any of these can go with any interface font. */
 export const DISPLAY_FONTS: DisplayFont[] = [
-  { id: "geist", name: "Geist", note: "Chosen: one family for everything", cssVar: "--font-geist-sans", weight: 600, tracking: "-0.025em" },
-  { id: "bricolage", name: "Bricolage Grotesque", note: "Chunky, friendly grotesk", cssVar: "--font-bricolage", weight: 800, tracking: "-0.025em" },
+  { id: "bricolage", name: "Bricolage Grotesque", note: "Chosen (8 Dec). Friendly grotesk, set light", cssVar: "--font-bricolage", weight: 500, tracking: "-0.025em" },
+  { id: "geist", name: "Geist", note: "Clean, Vercel-like", cssVar: "--font-geist-sans", weight: 600, tracking: "-0.025em" },
   { id: "inter", name: "Inter", note: "What Endless Tools uses. Quiet and precise", cssVar: "--font-inter", weight: 600, tracking: "-0.03em" },
   { id: "instrument-serif", name: "Instrument Serif", note: "Editorial serif, very current", cssVar: "--font-instrument-serif", weight: 400, tracking: "-0.01em" },
   { id: "fraunces", name: "Fraunces", note: "Soft, warm, a bit retro", cssVar: "--font-fraunces", weight: 600, tracking: "-0.02em" },
@@ -74,8 +74,8 @@ export const DISPLAY_FONTS: DisplayFont[] = [
 
 /** Everything else: buttons, labels, body text. */
 export const UI_FONTS: UiFont[] = [
-  { id: "geist-sans", name: "Geist", note: "Chosen. Clean, Vercel-like", cssVar: "--font-geist-sans" },
-  { id: "inter", name: "Inter", note: "What Endless Tools uses (at weight 500)", cssVar: "--font-inter" },
+  { id: "inter", name: "Inter", note: "Chosen (8 Dec). What Endless Tools uses", cssVar: "--font-inter" },
+  { id: "geist-sans", name: "Geist", note: "Clean, Vercel-like", cssVar: "--font-geist-sans" },
   { id: "inter-tight", name: "Inter Tight", note: "Neutral, compact, the safe pro choice", cssVar: "--font-inter-tight" },
   { id: "dm-sans", name: "DM Sans", note: "Soft geometric", cssVar: "--font-dm-sans" },
   { id: "manrope", name: "Manrope", note: "Rounded, modern", cssVar: "--font-manrope" },
@@ -133,7 +133,7 @@ export const useDesignTokens = create<TokenState>()(
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
       reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }),
     }),
-    { name: "stickaah-design-tokens", version: 3, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
+    { name: "stickaah-design-tokens", version: 4, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
   ),
 );
 

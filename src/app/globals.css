@@ -65,13 +65,13 @@
   --radius-lg: 20px;
   --radius-xl: 28px;
   --radius-pill: 999px;
-  --glass-blur: 24px;
-  --glass-tint: 0.62;
+  --glass-blur: 34px;
+  --glass-tint: 0.79;
   --glass-border: 0.09;
   --glass-highlight: 0.06;
-  --shadow-strength: 1;
+  --shadow-strength: 0.95;
   /* Apple-style continuous corners: 1 = plain round, 2 = squircle */
-  --corner-smoothing: 1.4;
+  --corner-smoothing: 1;
 
   /* ============================================================
    * Level 2: semantic. What a value means. Components use these.
@@ -126,10 +126,10 @@
   --tap-min: 44px;
 
   /* Type pair: the tweak panel swaps these */
-  --font-ui: var(--font-geist-sans);
-  /* Decided 8 Dec: one family. Geist for headings too, set by weight */
-  --font-display: var(--font-geist-sans);
-  --display-weight: 600;
+  /* Tuned by Tejas, 8 Dec: Inter for the interface, Bricolage 500 for headings */
+  --font-ui: var(--font-inter);
+  --font-display: var(--font-bricolage);
+  --display-weight: 500;
   --display-tracking: -0.025em;
 
   /* ============================================================
