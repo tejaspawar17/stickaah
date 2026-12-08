@@ -106,9 +106,20 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
 
   // Frame-rate independent easing toward the pointer, plus a slow idle
   // float so the sticker never sits perfectly still.
+  // A small spring "pop" when the sticker appears and whenever the finish changes
+  const pop = React.useRef({ x: 0.82, v: 0 });
+  React.useEffect(() => {
+    pop.current.v -= 1.1;
+  }, [finish]);
+
   useFrame(({ pointer, clock }, dt) => {
     const g = group.current;
     if (!g) return;
+    const sp = pop.current;
+    const step = Math.min(dt, 1 / 30);
+    sp.v += (-(sp.x - 1) * 260 - sp.v * 20) * step;
+    sp.x += sp.v * step;
+    g.scale.setScalar(sp.x);
     const t = clock.elapsedTime;
     const tx = -pointer.y * 0.35 + Math.sin(t * 0.6) * 0.03;
     const ty = pointer.x * 0.45 + Math.cos(t * 0.5) * 0.04;
@@ -217,6 +228,13 @@ function StickerDecals({ object, texture, props }: { object: BombObject; texture
   );
 }
 
+/** Shrinks the 3D object on narrow screens so it never overflows. */
+function FitToView({ children }: { children: React.ReactNode }) {
+  const viewport = useThree((st) => st.viewport);
+  const k = Math.min(1, viewport.width / 2.6, viewport.height / 2.7);
+  return <group scale={k}>{children}</group>;
+}
+
 function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const maps = useFinishMaps();
   const { texture } = useStickerTexture(borderMm, finish);
@@ -301,7 +319,9 @@ export default function StickerScene() {
       <Lights />
       {bomb ? (
         <>
-          <BombedObject object={object} finish={finish} borderMm={borderMm} />
+          <FitToView>
+            <BombedObject object={object} finish={finish} borderMm={borderMm} />
+          </FitToView>
           <OrbitControls enablePan={false} minDistance={3} maxDistance={7} autoRotate autoRotateSpeed={0.8} />
         </>
       ) : (

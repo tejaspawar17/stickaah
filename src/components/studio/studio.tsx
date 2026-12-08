@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FINISHES, useEditor } from "@/lib/editor-store";
 import { useSpring } from "@/lib/design-tokens";
@@ -86,6 +86,7 @@ export function Studio() {
       : `${FINISH_LABEL[finish]} · ${borderMm} mm border · move to tilt`;
 
   return (
+    <MotionConfig reducedMotion="user">
     <TooltipProvider>
       <div className="dot-grid relative h-dvh overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgb(255_255_255/0.06),transparent_60%)]" />
@@ -94,7 +95,15 @@ export function Studio() {
         {/* The sticker is the screen */}
         <main className="absolute inset-0 pt-[112px] pb-[84px] md:pt-[76px] lg:pt-[88px] lg:pb-[96px]">
           <h1 className="sr-only">Stickaah sticker editor</h1>
-          <StickerScene />
+          <motion.div
+            key={view}
+            className="h-full"
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={smooth}
+          >
+            <StickerScene />
+          </motion.div>
         </main>
 
         {/* Caption and the current art */}
@@ -126,11 +135,26 @@ export function Studio() {
           )}
         </AnimatePresence>
 
-        <TopBar onAddArt={picker.open} saveOpen={saveOpen} setSaveOpen={setSaveOpen} />
-        <FinishStrip />
+        <motion.div
+          className="pointer-events-none absolute inset-x-0 top-0 z-20"
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...smooth, delay: 0.05 }}
+        >
+          <TopBar onAddArt={picker.open} saveOpen={saveOpen} setSaveOpen={setSaveOpen} />
+        </motion.div>
+        <motion.div
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...smooth, delay: 0.15 }}
+        >
+          <FinishStrip />
+        </motion.div>
         <DropZone onError={setToast} />
         <Toast message={toast} onDone={clearToast} />
       </div>
     </TooltipProvider>
+    </MotionConfig>
   );
 }

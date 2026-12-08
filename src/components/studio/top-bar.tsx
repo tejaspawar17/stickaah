@@ -42,7 +42,7 @@ function AdjustCut() {
     <Popover>
       <Tooltip label="Adjust cut" shortcut={["C"]} side="bottom">
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-9" data-shortcut="c">
+          <Button variant="ghost" size="sm" className="h-9" data-shortcut="c" aria-label="Adjust cut">
             <ScissorsIcon /> <span className="hidden sm:inline">Adjust cut</span>
           </Button>
         </PopoverTrigger>
@@ -89,7 +89,7 @@ function ViewSwitch() {
       {view === "object" && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-8 animate-in fade-in-0 zoom-in-95 duration-300">
+            <Button variant="ghost" size="sm" aria-label={`Object: ${OBJECT_META[object].label}`} className="h-8 animate-in fade-in-0 zoom-in-95 duration-300">
               <span aria-hidden>{OBJECT_META[object].emoji}</span>
               <span className="hidden sm:inline">{OBJECT_META[object].label}</span>
             </Button>
@@ -114,7 +114,7 @@ export function TopBar({ onAddArt, saveOpen, setSaveOpen }: { onAddArt: () => vo
   const { showArtwork, toggleArtwork } = useEditor();
   const router = useRouter();
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-3 lg:p-5">
+    <header className="pointer-events-none relative flex flex-col gap-2 p-3 lg:p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-2">
           <Bar className="px-1">
@@ -144,7 +144,7 @@ export function TopBar({ onAddArt, saveOpen, setSaveOpen }: { onAddArt: () => vo
         <div className="pointer-events-auto flex items-center gap-2">
           <Bar>
             <Tooltip label="Add your art" shortcut={["U"]} side="bottom">
-              <Button variant="ghost" size="sm" className="h-9" onClick={onAddArt}>
+              <Button variant="ghost" size="sm" className="h-9" onClick={onAddArt} aria-label="Add art">
                 <ImageSquareIcon /> <span className="hidden sm:inline">Add art</span>
               </Button>
             </Tooltip>
