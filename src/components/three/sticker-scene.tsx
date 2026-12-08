@@ -63,8 +63,13 @@ function useStickerTexture(borderMm: number, finish: Finish) {
 
 function Lights() {
   const key = React.useRef<THREE.PointLight>(null);
-  useFrame(({ pointer }) => {
-    key.current?.position.set(pointer.x * 4, pointer.y * 3, 3);
+  // The highlight glides after the pointer instead of jumping with it
+  useFrame(({ pointer }, dt) => {
+    const l = key.current;
+    if (!l) return;
+    l.position.x = THREE.MathUtils.damp(l.position.x, pointer.x * 4, 6, dt);
+    l.position.y = THREE.MathUtils.damp(l.position.y, pointer.y * 3, 6, dt);
+    l.position.z = 3;
   });
   return (
     <>
@@ -92,12 +97,17 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
   const h = w / aspect;
 
-  useFrame(({ pointer }, dt) => {
+  // Frame-rate independent easing toward the pointer, plus a slow idle
+  // float so the sticker never sits perfectly still.
+  useFrame(({ pointer, clock }, dt) => {
     const g = group.current;
     if (!g) return;
-    const k = 1 - Math.exp(-dt * 8);
-    g.rotation.x += (-pointer.y * 0.35 - g.rotation.x) * k;
-    g.rotation.y += (pointer.x * 0.45 - g.rotation.y) * k;
+    const t = clock.elapsedTime;
+    const tx = -pointer.y * 0.35 + Math.sin(t * 0.6) * 0.03;
+    const ty = pointer.x * 0.45 + Math.cos(t * 0.5) * 0.04;
+    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, tx, 4.5, dt);
+    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, ty, 4.5, dt);
+    g.position.y = THREE.MathUtils.damp(g.position.y, Math.sin(t * 0.8) * 0.03, 3, dt);
   });
 
   const layers = 6;
@@ -276,7 +286,7 @@ export default function StickerScene() {
   return (
     <Canvas
       key={bomb ? "bomb" : "tilt"}
-      dpr={[1, 2]}
+      dpr={[1, 1.75]}
       camera={{ position: [0, 0, bomb ? 4.6 : 4], fov: 35 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
       shadows
@@ -290,7 +300,7 @@ export default function StickerScene() {
       ) : (
         <TiltingSticker finish={finish} borderMm={borderMm} />
       )}
-      <ContactShadows position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} />
+      <ContactShadows position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} frames={bomb ? Infinity : 1} />
     </Canvas>
   );
 }

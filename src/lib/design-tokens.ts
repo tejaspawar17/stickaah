@@ -89,9 +89,10 @@ export type SpringName = "snappy" | "smooth" | "bouncy";
 export type SpringValues = { stiffness: number; damping: number; mass: number };
 
 export const SPRING_DEFAULTS: Record<SpringName, SpringValues> = {
-  snappy: { stiffness: 520, damping: 38, mass: 1 },
-  smooth: { stiffness: 240, damping: 30, mass: 1 },
-  bouncy: { stiffness: 420, damping: 15, mass: 1 },
+  // Softer and close to critically damped: they settle without wobble
+  snappy: { stiffness: 380, damping: 36, mass: 1 },
+  smooth: { stiffness: 170, damping: 26, mass: 1 },
+  bouncy: { stiffness: 260, damping: 19, mass: 1 },
 };
 
 export const SPRING_USE: Record<SpringName, string> = {
@@ -133,7 +134,7 @@ export const useDesignTokens = create<TokenState>()(
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
       reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }),
     }),
-    { name: "stickaah-design-tokens", version: 4, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
+    { name: "stickaah-design-tokens", version: 5, migrate: (old) => ({ ...(old as object), springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
   ),
 );
 

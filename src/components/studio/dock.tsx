@@ -94,18 +94,27 @@ export function Dock() {
   const smooth = useSpring("smooth");
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:p-5">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 8 }}
-          transition={smooth}
-          className="glass-thick pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-[var(--radius-lg)] p-1.5 [scrollbar-width:none]"
-        >
-          <Controls step={step} />
-        </motion.div>
-      </AnimatePresence>
+      {/* The bar morphs its size between steps while the contents cross-fade */}
+      <motion.div
+        layout
+        transition={smooth}
+        style={{ borderRadius: 20 }}
+        className="glass-thick pointer-events-auto max-w-full overflow-hidden"
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={step}
+            layout="position"
+            initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
+            transition={smooth}
+            className="flex max-w-full items-center gap-1 overflow-x-auto p-1.5 [scrollbar-width:none]"
+          >
+            <Controls step={step} />
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
       <nav aria-label="Steps" className="glass-thick pointer-events-auto flex max-w-full gap-0.5 overflow-x-auto rounded-[var(--radius-lg)] p-1 [scrollbar-width:none]">
         {STEPS.map((s) => {
           const { label, icon: Icon } = STEP_META[s];

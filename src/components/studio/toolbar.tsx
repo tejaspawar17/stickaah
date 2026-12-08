@@ -24,7 +24,7 @@ export function Toolbar() {
               alt="Stickaah"
               width={91}
               height={28}
-              className="h-7 w-auto -rotate-3 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-105 hover:rotate-0"
+              className="h-7 w-auto -rotate-3 transition-transform duration-500 ease-[var(--ease-standard)] hover:scale-105 hover:rotate-0"
             />
           </Link>
         </Group>
