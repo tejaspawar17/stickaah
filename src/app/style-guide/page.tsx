@@ -4,10 +4,20 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { StyleGuideDemos } from "./demos";
+import { TweakPanel } from "@/components/design/tweak-panel";
+import {
+  ElevationDemo,
+  GlassDemo,
+  RadiusDemo,
+  SpaceDemo,
+  SpringDemo,
+  TypeDemo,
+} from "./token-demos";
 
 export const metadata: Metadata = { title: "Style guide · Stickaah" };
 
 const SURFACES = [
+  ["canvas", "--surface-canvas"],
   ["background", "--background"],
   ["surface", "--surface"],
   ["surface-raised", "--surface-raised"],
@@ -53,7 +63,7 @@ function Swatches({ title, items }: { title: string; items: string[][] }) {
 
 export default function StyleGuide() {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-12 px-5 py-10 sm:px-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-12 px-5 pt-10 pb-40 sm:px-8">
       <header className="flex flex-col gap-4">
         <Button asChild variant="ghost" size="sm" className="self-start">
           <Link href="/">
@@ -78,48 +88,49 @@ export default function StyleGuide() {
       </section>
 
       <section className="flex flex-col gap-6">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Type</h2>
-        <Panel className="flex flex-col gap-5 p-6">
-          <div>
-            <div className="font-[family-name:var(--font-display)] text-5xl font-extrabold tracking-tight">Peel. Stick. Bomb.</div>
-            <code className="font-mono text-xs text-subtle">Display · Bricolage Grotesque 800 · headings and the logo</code>
-          </div>
-          <div>
-            <div className="text-base">Turn any image into a die-cut sticker with a finish that catches the light.</div>
-            <code className="font-mono text-xs text-subtle">Body · Geist 400 · 16 px</code>
-          </div>
-          <div>
-            <div className="font-mono text-sm tracking-widest">300 DPI · 6 MM BORDER · GLB</div>
-            <code className="font-mono text-xs text-subtle">Mono · Geist Mono · specs and values</code>
-          </div>
-        </Panel>
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Glass</h2>
+          <p className="text-footnote text-muted">Three thicknesses. Blur, tint, edge line and highlight are all tweakable.</p>
+        </div>
+        <GlassDemo />
       </section>
 
       <section className="flex flex-col gap-6">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Shape and motion</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Panel className="flex items-end gap-4 p-6">
-            {[
-              ["sm", "8px"],
-              ["md", "12px"],
-              ["lg", "20px"],
-            ].map(([n, v]) => (
-              <div key={n} className="flex flex-col items-center gap-2">
-                <div className="size-16 border-2 border-accent" style={{ borderRadius: v }} />
-                <code className="font-mono text-xs text-subtle">radius-{n} · {v}</code>
-              </div>
-            ))}
-          </Panel>
-          <Panel className="flex flex-col gap-2 p-6 font-mono text-xs text-muted">
-            <div>fast · 120 ms · presses and hovers</div>
-            <div>base · 220 ms · panels and tilt easing</div>
-            <div>slow · 420 ms · peel and page moves</div>
-            <div>spring · cubic-bezier(0.34, 1.56, 0.64, 1)</div>
-          </Panel>
+        <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Elevation</h2>
+        <ElevationDemo />
+      </section>
+
+      <section className="flex flex-col gap-6">
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Type</h2>
+          <p className="text-footnote text-muted">Geist for the interface, Bricolage Grotesque for the logo and big titles, Geist Mono for values.</p>
+        </div>
+        <Panel className="px-6 py-3">
+          <TypeDemo />
+        </Panel>
+      </section>
+
+      <section className="grid gap-6 sm:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Spacing</h2>
+          <Panel className="p-6"><SpaceDemo /></Panel>
+        </div>
+        <div className="flex flex-col gap-4">
+          <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Radius</h2>
+          <Panel className="p-6"><RadiusDemo /></Panel>
         </div>
       </section>
 
+      <section className="flex flex-col gap-6">
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Motion</h2>
+          <p className="text-footnote text-muted">Three springs and nothing else. Tune them in the tweak panel.</p>
+        </div>
+        <SpringDemo />
+      </section>
+
       <StyleGuideDemos />
+      <TweakPanel />
     </div>
   );
 }

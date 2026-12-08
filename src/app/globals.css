@@ -8,43 +8,143 @@
  * so the stickers are the loudest thing on screen.
  */
 :root {
-  /* Surfaces: near-black, slightly warm */
-  --background: #0b0b0c;
-  --surface: #141416;
-  --surface-raised: #1c1c1f;
-  --surface-sunken: #08080a;
-  --border: #2a2a2e;
-  --border-strong: #3a3a40;
+  /* ============================================================
+   * Level 1: primitives. Raw values, named by what they are.
+   * Never used directly in components: go through level 2.
+   * ========================================================== */
+  --gray-50: #f4f3ef;
+  --gray-300: #9a9994;
+  --gray-500: #64635f;
+  --gray-650: #3a3a40;
+  --gray-700: #2a2a2e;
+  --gray-800: #1c1c1f;
+  --gray-850: #141416;
+  --gray-900: #0b0b0c;
+  --gray-950: #08080a;
+  --lime-400: #d4ff3a;
+  --red-500: #ff4b33;
+  --green-500: #3ddc84;
 
-  /* Text */
-  --foreground: #f4f3ef;
-  --muted: #9a9994;
-  --subtle: #64635f;
+  /* Sticker inks: artwork and illustrations only, never controls */
+  --ink-lemon: #ffd23f;
+  --ink-pink: #ff5fa2;
+  --ink-cobalt: #2f5bff;
+  --ink-tomato: #ff4b33;
+  --ink-teal: #19b8a6;
+  --ink-paper: #fbf7ec;
 
-  /* Accent: acid lime from the stamp reference */
-  --accent: #d4ff3a;
-  --accent-foreground: #0b0b0c;
+  /* Spacing: 8 pt grid with a 4 pt half step */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-  /* Sticker palette: sample stickers, chips and highlights */
-  --sticker-lemon: #ffd23f;
-  --sticker-pink: #ff5fa2;
-  --sticker-cobalt: #2f5bff;
-  --sticker-tomato: #ff4b33;
-  --sticker-teal: #19b8a6;
-  --sticker-lime: #d4ff3a;
-  --sticker-paper: #fbf7ec;
+  /* Type scale (size / line height) */
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-footnote: 13px;
+  --text-footnote--line-height: 18px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-headline: 17px;
+  --text-headline--line-height: 24px;
+  --text-title-3: 22px;
+  --text-title-3--line-height: 28px;
+  --text-title-2: 28px;
+  --text-title-2--line-height: 34px;
+  --text-title-1: 34px;
+  --text-title-1--line-height: 40px;
 
-  /* Feedback */
-  --danger: #ff4b33;
-  --success: #3ddc84;
-
-  /* Shape */
+  /* Tweakable knobs (the style-guide tweak panel overrides these) */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 20px;
+  --radius-xl: 28px;
   --radius-pill: 999px;
+  --glass-blur: 24px;
+  --glass-tint: 0.62;
+  --glass-border: 0.09;
+  --glass-highlight: 0.06;
+  --shadow-strength: 1;
 
-  /* Motion */
+  /* ============================================================
+   * Level 2: semantic. What a value means. Components use these.
+   * ========================================================== */
+  --surface-canvas: var(--gray-950);
+  --surface-base: var(--gray-900);
+  --surface-panel: var(--gray-850);
+  --surface-raised: var(--gray-800);
+  --surface-hover: #232327;
+
+  /* Glass: three thicknesses, all driven by the knobs above */
+  --glass-subtle-bg: rgb(28 28 31 / calc(var(--glass-tint) * 0.75));
+  --glass-regular-bg: rgb(22 22 25 / var(--glass-tint));
+  --glass-thick-bg: rgb(18 18 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
+  --glass-border-color: rgb(255 255 255 / var(--glass-border));
+  --glass-highlight-color: rgb(255 255 255 / var(--glass-highlight));
+
+  --border-hairline: rgb(255 255 255 / 0.08);
+  --border-strong: var(--gray-650);
+
+  --text-primary: var(--gray-50);
+  --text-secondary: var(--gray-300);
+  --text-tertiary: var(--gray-500);
+
+  /* The single accent: primary action, current state, focus, success moments */
+  --accent-active: var(--lime-400);
+  --accent-on: var(--gray-900);
+  --focus-ring: var(--lime-400);
+
+  --status-danger: var(--red-500);
+  --status-success: var(--green-500);
+
+  /* Elevation: layered soft shadows, scaled by one knob */
+  --elevation-1: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
+    0 2px 6px rgb(0 0 0 / calc(0.2 * var(--shadow-strength)));
+  --elevation-2: 0 2px 4px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
+    0 8px 24px rgb(0 0 0 / calc(0.35 * var(--shadow-strength)));
+  --elevation-3: 0 4px 8px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
+    0 16px 48px rgb(0 0 0 / calc(0.45 * var(--shadow-strength))),
+    0 32px 80px rgb(0 0 0 / calc(0.3 * var(--shadow-strength)));
+
+  /* ============================================================
+   * Level 3: component. One part's choices.
+   * ========================================================== */
+  --toolbar-height: 52px;
+  --dock-height: 60px;
+  --window-radius: var(--radius-lg);
+  --window-padding: var(--space-3);
+  --chip-selected-ring: var(--accent-active);
+  --slider-track-height: 6px;
+  --slider-thumb-size: 20px;
+  --tap-min: 44px;
+
+  /* ============================================================
+   * Legacy names, kept so existing screens keep working while
+   * they move to the semantic names above.
+   * ========================================================== */
+  --background: var(--surface-base);
+  --surface: var(--surface-panel);
+  --surface-sunken: var(--surface-canvas);
+  --border: var(--gray-700);
+  --foreground: var(--text-primary);
+  --muted: var(--text-secondary);
+  --subtle: var(--text-tertiary);
+  --accent: var(--accent-active);
+  --accent-foreground: var(--accent-on);
+  --sticker-lemon: var(--ink-lemon);
+  --sticker-pink: var(--ink-pink);
+  --sticker-cobalt: var(--ink-cobalt);
+  --sticker-tomato: var(--ink-tomato);
+  --sticker-teal: var(--ink-teal);
+  --sticker-lime: var(--lime-400);
+  --sticker-paper: var(--ink-paper);
+  --danger: var(--status-danger);
+  --success: var(--status-success);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 120ms;
@@ -57,8 +157,10 @@
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
+  --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-hairline: var(--border-hairline);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
@@ -77,10 +179,50 @@
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --text-caption: var(--text-caption);
+  --text-caption--line-height: var(--text-caption--line-height);
+  --text-footnote: var(--text-footnote);
+  --text-footnote--line-height: var(--text-footnote--line-height);
+  --text-body: var(--text-body);
+  --text-body--line-height: var(--text-body--line-height);
+  --text-headline: var(--text-headline);
+  --text-headline--line-height: var(--text-headline--line-height);
+  --text-title-3: var(--text-title-3);
+  --text-title-3--line-height: var(--text-title-3--line-height);
+  --text-title-2: var(--text-title-2);
+  --text-title-2--line-height: var(--text-title-2--line-height);
+  --text-title-1: var(--text-title-1);
+  --text-title-1--line-height: var(--text-title-1--line-height);
+
+  --shadow-elevation-1: var(--elevation-1);
+  --shadow-elevation-2: var(--elevation-2);
+  --shadow-elevation-3: var(--elevation-3);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-display);
+}
+
+/* Glass surfaces: subtle for menus, regular for windows, thick for the dock */
+@utility glass-subtle {
+  background: var(--glass-subtle-bg);
+  backdrop-filter: blur(calc(var(--glass-blur) * 0.6)) saturate(1.4);
+  border: 1px solid var(--glass-border-color);
+  box-shadow: inset 0 1px 0 var(--glass-highlight-color), var(--elevation-1);
+}
+@utility glass {
+  background: var(--glass-regular-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  border: 1px solid var(--glass-border-color);
+  box-shadow: inset 0 1px 0 var(--glass-highlight-color), var(--elevation-2);
+}
+@utility glass-thick {
+  background: var(--glass-thick-bg);
+  backdrop-filter: blur(calc(var(--glass-blur) * 1.6)) saturate(1.6);
+  border: 1px solid var(--glass-border-color);
+  box-shadow: inset 0 1px 0 var(--glass-highlight-color), var(--elevation-3);
 }
 
 * {
