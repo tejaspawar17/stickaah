@@ -3,23 +3,29 @@ import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+/**
+ * Button. Lime (primary) is reserved for the one main action on a screen.
+ * Presses shrink slightly and spring back.
+ */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,color,transform,box-shadow] duration-[var(--duration-fast)] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 font-medium whitespace-nowrap select-none transition-[background-color,color,box-shadow,transform,opacity] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-foreground hover:brightness-110",
+        primary:
+          "bg-accent text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.4)] hover:brightness-105",
         secondary:
-          "bg-surface-raised text-foreground border border-border hover:border-border-strong hover:bg-[#232327]",
-        ghost: "text-muted hover:text-foreground hover:bg-surface-raised",
-        outline:
-          "border border-border-strong text-foreground hover:bg-surface-raised",
+          "bg-white/[0.07] text-foreground shadow-[inset_0_0_0_1px_var(--border-hairline)] hover:bg-white/[0.11]",
+        ghost: "text-muted hover:bg-white/[0.06] hover:text-foreground",
+        outline: "text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-white/[0.05]",
+        danger: "bg-danger/15 text-danger hover:bg-danger/25",
       },
       size: {
-        sm: "h-8 rounded-[var(--radius-sm)] px-3 text-xs",
-        md: "h-10 rounded-[var(--radius-md)] px-4 text-sm",
-        lg: "h-12 rounded-[var(--radius-md)] px-6 text-base",
-        icon: "size-10 rounded-[var(--radius-md)]",
+        sm: "h-8 rounded-[var(--radius-sm)] px-3 text-footnote [&_svg]:size-3.5",
+        md: "h-10 rounded-[var(--radius-md)] px-4 text-body [&_svg]:size-4",
+        lg: "h-12 rounded-[var(--radius-md)] px-5 text-headline [&_svg]:size-5",
+        icon: "size-10 rounded-[var(--radius-md)] [&_svg]:size-[18px]",
+        "icon-sm": "size-8 rounded-[var(--radius-sm)] [&_svg]:size-4",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },

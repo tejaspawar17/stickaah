@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { StyleGuideDemos } from "./demos";
@@ -69,7 +69,7 @@ export default function StyleGuide() {
       <header className="flex flex-col gap-4">
         <Button asChild variant="ghost" size="sm" className="self-start">
           <Link href="/">
-            <ArrowLeft /> Back to the editor
+            <ArrowLeftIcon /> Back to the editor
           </Link>
         </Button>
         {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG logo */}

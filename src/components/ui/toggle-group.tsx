@@ -47,7 +47,7 @@ export function ToggleGroupItem({
       data-slot="toggle-group-item"
       value={value}
       className={cn(
-        "relative inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[calc(var(--radius-md)-2px)] px-3 text-footnote font-medium text-muted transition-[color,transform] duration-200 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.96] data-[state=on]:text-foreground [&_svg]:size-4",
+        "relative inline-flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[calc(var(--radius-md)-2px)] px-3 text-footnote font-medium text-muted transition-[color,transform] duration-200 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.96] data-[state=on]:text-foreground [&_svg]:size-4",
         className,
       )}
       {...props}

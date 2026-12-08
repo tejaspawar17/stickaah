@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { CheckIcon, CopyIcon, ArrowCounterClockwiseIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -147,7 +147,7 @@ export function TweakPanel() {
                 <div className="text-caption text-subtle">Changes apply to the whole app</div>
               </div>
               <Button variant="ghost" size="icon" aria-label="Close tweak panel" onClick={() => setOpen(false)}>
-                <X />
+                <XIcon />
               </Button>
             </header>
 
@@ -261,10 +261,10 @@ export function TweakPanel() {
 
             <footer className="flex gap-2 border-t border-hairline px-4 py-3">
               <Button variant="ghost" size="sm" onClick={reset}>
-                <RotateCcw /> Reset
+                <ArrowCounterClockwiseIcon /> Reset
               </Button>
               <Button variant="primary" size="sm" className="ml-auto" onClick={copy}>
-                {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy values"}
+                {copied ? <CheckIcon /> : <CopyIcon />} {copied ? "Copied" : "Copy values"}
               </Button>
             </footer>
           </motion.aside>
@@ -272,7 +272,7 @@ export function TweakPanel() {
       </AnimatePresence>
       {!open && (
         <Button variant="secondary" className="glass" onClick={() => setOpen(true)}>
-          <SlidersHorizontal /> Tweak
+          <SlidersHorizontalIcon /> Tweak
         </Button>
       )}
     </div>
