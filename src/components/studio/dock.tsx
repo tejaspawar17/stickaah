@@ -58,7 +58,7 @@ function Controls({ step }: { step: Step }) {
         <div className="flex w-full flex-col gap-3 px-2 py-1 sm:w-auto sm:flex-row sm:gap-6">
           <label className="flex items-center gap-3 text-[13px] text-white/60">
             <span className="w-14 shrink-0">Border</span>
-            <Slider className="w-full sm:w-40" aria-label="Border width" min={2} max={12} step={1} value={[s.borderMm]} onValueChange={([v]) => s.setBorderMm(v)} />
+            <Slider className="w-full sm:w-40" aria-label="Border width" min={2} max={12} step={1} value={[s.borderMm]} onValueChange={([v]) => s.setBorderMm(v)} formatValue={(v) => `${v} mm`} />
             <span className="w-12 shrink-0 text-right font-mono text-xs text-white">{s.borderMm} mm</span>
           </label>
           <label className="flex items-center gap-3 text-[13px] text-white/60">

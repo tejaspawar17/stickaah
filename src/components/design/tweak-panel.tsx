@@ -8,6 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import {
   KNOBS,
   SPRING_USE,
+  TYPE_PAIRS,
   exportTokens,
   knobCss,
   useDesignTokens,
@@ -75,11 +76,11 @@ export function TweakPanel() {
     if (window.matchMedia("(min-width: 1024px)").matches) setOpen(true);
   }, []);
   const [copied, setCopied] = React.useState(false);
-  const { knobs, springs, setKnob, setSpring, reset } = useDesignTokens();
+  const { knobs, springs, typePair, setTypePair, setKnob, setSpring, reset } = useDesignTokens();
   const smooth = useSpring("smooth");
 
   const copy = async () => {
-    await navigator.clipboard.writeText(exportTokens({ knobs, springs }));
+    await navigator.clipboard.writeText(exportTokens({ knobs, springs, typePair }));
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
@@ -111,6 +112,31 @@ export function TweakPanel() {
             </header>
 
             <div className="flex flex-col gap-6 overflow-y-auto px-4 py-4">
+              <section className="flex flex-col gap-2" role="radiogroup" aria-label="Type pair">
+                <h3 className="text-caption font-semibold tracking-wide text-subtle uppercase">Type</h3>
+                {TYPE_PAIRS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={typePair === p.id}
+                    onClick={() => setTypePair(p.id)}
+                    className="flex flex-col gap-0.5 rounded-[var(--radius-md)] border border-hairline px-3 py-2 text-left transition-[border-color,transform] duration-150 outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] aria-checked:!border-accent aria-checked:bg-white/[0.04]"
+                  >
+                    <span
+                      className="text-title-3 leading-tight"
+                      style={{ fontFamily: `var(${p.display})`, fontWeight: p.weight, letterSpacing: p.tracking }}
+                    >
+                      Peel. Stick.
+                    </span>
+                    <span className="text-footnote" style={{ fontFamily: `var(${p.ui})` }}>
+                      {p.name}
+                    </span>
+                    <span className="text-caption text-subtle">{p.note}</span>
+                  </button>
+                ))}
+              </section>
+
               {groups.map((g) => (
                 <section key={g} className="flex flex-col gap-4">
                   <h3 className="text-caption font-semibold tracking-wide text-subtle uppercase">{g}</h3>

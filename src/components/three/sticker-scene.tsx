@@ -12,7 +12,7 @@ import {
   RoundedBox,
 } from "@react-three/drei";
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
-import { applyMockup, drawSticker } from "@/lib/sticker-art";
+import { SAMPLE_ART_SRC, applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
@@ -37,12 +37,13 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     const set = TEXTURE_SETS[finish];
     const draw = async () => {
       if (cancelled) return;
-      const [overlay, displace] = await Promise.all([
+      const [art, overlay, displace] = await Promise.all([
+        loadImage(SAMPLE_ART_SRC),
         set?.overlay ? loadImage(set.overlay.src) : null,
         set?.displace ? loadImage(set.displace.src) : null,
       ]);
       if (cancelled) return;
-      drawSticker(state.canvas, { borderMm, stamp, scale: 3 });
+      drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
       applyMockup(state.canvas, {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
         displace: displace && set?.displace ? { ...set.displace, img: displace } : undefined,

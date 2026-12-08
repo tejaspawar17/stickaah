@@ -123,6 +123,11 @@
   --slider-thumb-size: 20px;
   --tap-min: 44px;
 
+  /* Type pair: the tweak panel swaps these */
+  --font-ui: var(--font-geist-sans);
+  --display-weight: 800;
+  --display-tracking: -0.025em;
+
   /* ============================================================
    * Legacy names, kept so existing screens keep working while
    * they move to the semantic names above.
@@ -200,7 +205,7 @@
   --shadow-elevation-2: var(--elevation-2);
   --shadow-elevation-3: var(--elevation-3);
 
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-ui);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-display);
 }
@@ -236,8 +241,21 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-ui), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Display text follows the chosen pair's weight (serifs look best at 400) */
+[class*="--font-display"] {
+  font-weight: var(--display-weight) !important;
+  letter-spacing: var(--display-tracking) !important;
+}
+
+/* Page-wide dot grid, like a cutting mat */
+.dot-grid {
+  background-color: var(--surface-base);
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.09) 1px, transparent 0);
+  background-size: 24px 24px;
 }
 
 /* Subtle dot grid behind the canvas, like a cutting mat */

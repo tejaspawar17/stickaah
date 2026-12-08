@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useEditor } from "@/lib/editor-store";
-import { drawSticker } from "@/lib/sticker-art";
+import { SAMPLE_ART_SRC, drawSticker } from "@/lib/sticker-art";
+import { loadImage } from "@/lib/finish-textures";
 
 /** Flat artwork with the die-cut line drawn as a dashed path. */
 export function ArtworkView() {
@@ -11,9 +12,15 @@ export function ArtworkView() {
   React.useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const draw = () => drawSticker(c, { borderMm, stamp: finish === "stamp", scale: 2 });
+    let cancelled = false;
+    const draw = async () => {
+      const art = await loadImage(SAMPLE_ART_SRC);
+      if (!cancelled) drawSticker(c, { borderMm, stamp: finish === "stamp", scale: 2, art });
+    };
     draw();
-    document.fonts?.ready.then(draw);
+    return () => {
+      cancelled = true;
+    };
   }, [borderMm, finish]);
   return (
     <div className="flex h-full w-full items-center justify-center p-6">

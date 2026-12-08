@@ -63,6 +63,8 @@ function Swatches({ title, items }: { title: string; items: string[][] }) {
 
 export default function StyleGuide() {
   return (
+    <>
+    <div aria-hidden className="dot-grid fixed inset-0 -z-10" />
     <div className="mx-auto flex max-w-6xl flex-col gap-12 px-5 pt-10 pb-40 sm:px-8">
       <header className="flex flex-col gap-4">
         <Button asChild variant="ghost" size="sm" className="self-start">
@@ -132,5 +134,6 @@ export default function StyleGuide() {
       <StyleGuideDemos />
       <TweakPanel />
     </div>
+    </>
   );
 }

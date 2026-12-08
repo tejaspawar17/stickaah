@@ -3,7 +3,9 @@
  * flat Artwork window and the 3D texture.
  */
 export const STICKER_W = 400;
-export const STICKER_H = 340;
+export const STICKER_H = 354;
+/** Sample art: Tejas's duck, cut out of its blue background. */
+export const SAMPLE_ART_SRC = "/samples/duck.png";
 export const BLOB_PATH =
   "M60 150 C40 80 120 30 200 45 C250 20 330 40 350 100 C390 130 385 210 340 240 C320 300 230 320 170 300 C100 320 30 280 40 220 C20 200 30 170 60 150 Z";
 const STAR_PATH =
@@ -24,7 +26,8 @@ export function drawSticker(
     borderMm,
     scale = 4,
     stamp = false,
-  }: { borderMm: number; scale?: number; stamp?: boolean },
+    art = null,
+  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null },
 ) {
   const pad = 40;
   canvas.width = (STICKER_W + pad * 2) * scale;
@@ -57,10 +60,21 @@ export function drawSticker(
     ctx.beginPath();
     ctx.rect(x0 + 22, y0 + 22, x1 - x0 - 44, y1 - y0 - 44);
     ctx.clip();
-    ctx.fillStyle = cssVar("--sticker-lime", "#d4ff3a");
+    ctx.fillStyle = art ? cssVar("--sticker-cobalt", "#2f5bff") : cssVar("--sticker-lime", "#d4ff3a");
     ctx.fillRect(0, 0, STICKER_W, STICKER_H);
+    if (art) {
+      const iw = x1 - x0 - 72, ih = y1 - y0 - 72;
+      const k = Math.min(iw / art.width, ih / art.height);
+      const w = art.width * k, h = art.height * k;
+      ctx.drawImage(art, (STICKER_W - w) / 2, (STICKER_H - h) / 2, w, h);
+    }
     ctx.restore();
-    drawArtwork(ctx, paper, false);
+    if (!art) drawArtwork(ctx, paper, false);
+    return { pad, scale };
+  }
+
+  if (art) {
+    drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
     return { pad, scale };
   }
 
@@ -196,4 +210,44 @@ export function applyMockup(
   ctx.globalCompositeOperation = "destination-in";
   ctx.drawImage(mask, 0, 0);
   ctx.restore();
+}
+
+/**
+ * Die-cut sticker from any transparent image: the white border is the
+ * art's silhouette stamped in rings around itself, then the art on top.
+ */
+function drawDieCut(
+  ctx: CanvasRenderingContext2D,
+  art: HTMLImageElement,
+  paper: string,
+  border: number,
+  scale: number,
+) {
+  // Fit the art inside the sticker box, leaving room for the border
+  const room = border + 2;
+  const k = Math.min((STICKER_W - room * 2) / art.width, (STICKER_H - room * 2) / art.height);
+  const w = art.width * k, h = art.height * k;
+  const x = (STICKER_W - w) / 2, y = (STICKER_H - h) / 2;
+
+  // Silhouette in paper colour, at full device resolution
+  const sil = document.createElement("canvas");
+  sil.width = Math.ceil(w * scale);
+  sil.height = Math.ceil(h * scale);
+  const s = sil.getContext("2d")!;
+  s.drawImage(art, 0, 0, sil.width, sil.height);
+  s.globalCompositeOperation = "source-in";
+  s.fillStyle = paper;
+  s.fillRect(0, 0, sil.width, sil.height);
+
+  const rings = [1, 0.7, 0.4];
+  const steps = 48;
+  for (const f of rings) {
+    const r = border * f;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      ctx.drawImage(sil, x + Math.cos(a) * r, y + Math.sin(a) * r, w, h);
+    }
+  }
+  ctx.drawImage(sil, x, y, w, h);
+  ctx.drawImage(art, x, y, w, h);
 }
