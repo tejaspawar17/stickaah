@@ -127,7 +127,9 @@
 
   /* Type pair: the tweak panel swaps these */
   --font-ui: var(--font-geist-sans);
-  --display-weight: 800;
+  /* Decided 8 Dec: one family. Geist for headings too, set by weight */
+  --font-display: var(--font-geist-sans);
+  --display-weight: 600;
   --display-tracking: -0.025em;
 
   /* ============================================================

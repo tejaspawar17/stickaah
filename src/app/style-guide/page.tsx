@@ -107,7 +107,7 @@ export default function StyleGuide() {
       <section className="flex flex-col gap-6">
         <div>
           <h2 className="font-[family-name:var(--font-display)] text-title-2 font-bold">Type</h2>
-          <p className="text-footnote text-muted">Geist for the interface, Bricolage Grotesque for the logo and big titles, Geist Mono for values.</p>
+          <p className="text-footnote text-muted">One family: Geist for titles and text, set apart by size and weight. Geist Mono for values.</p>
         </div>
         <Panel className="px-6 py-3">
           <TypeDemo />

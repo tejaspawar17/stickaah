@@ -54,7 +54,8 @@ export type UiFont = { id: string; name: string; note: string; cssVar: string };
 
 /** Headings and the logo. Any of these can go with any interface font. */
 export const DISPLAY_FONTS: DisplayFont[] = [
-  { id: "bricolage", name: "Bricolage Grotesque", note: "Chunky, friendly grotesk (current)", cssVar: "--font-bricolage", weight: 800, tracking: "-0.025em" },
+  { id: "geist", name: "Geist", note: "Chosen: one family for everything", cssVar: "--font-geist-sans", weight: 600, tracking: "-0.025em" },
+  { id: "bricolage", name: "Bricolage Grotesque", note: "Chunky, friendly grotesk", cssVar: "--font-bricolage", weight: 800, tracking: "-0.025em" },
   { id: "inter", name: "Inter", note: "What Endless Tools uses. Quiet and precise", cssVar: "--font-inter", weight: 600, tracking: "-0.03em" },
   { id: "instrument-serif", name: "Instrument Serif", note: "Editorial serif, very current", cssVar: "--font-instrument-serif", weight: 400, tracking: "-0.01em" },
   { id: "fraunces", name: "Fraunces", note: "Soft, warm, a bit retro", cssVar: "--font-fraunces", weight: 600, tracking: "-0.02em" },
@@ -73,7 +74,7 @@ export const DISPLAY_FONTS: DisplayFont[] = [
 
 /** Everything else: buttons, labels, body text. */
 export const UI_FONTS: UiFont[] = [
-  { id: "geist-sans", name: "Geist", note: "Clean, Vercel-like (current)", cssVar: "--font-geist-sans" },
+  { id: "geist-sans", name: "Geist", note: "Chosen. Clean, Vercel-like", cssVar: "--font-geist-sans" },
   { id: "inter", name: "Inter", note: "What Endless Tools uses (at weight 500)", cssVar: "--font-inter" },
   { id: "inter-tight", name: "Inter Tight", note: "Neutral, compact, the safe pro choice", cssVar: "--font-inter-tight" },
   { id: "dm-sans", name: "DM Sans", note: "Soft geometric", cssVar: "--font-dm-sans" },
@@ -132,7 +133,7 @@ export const useDesignTokens = create<TokenState>()(
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
       reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }),
     }),
-    { name: "stickaah-design-tokens", version: 2, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
+    { name: "stickaah-design-tokens", version: 3, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
   ),
 );
 

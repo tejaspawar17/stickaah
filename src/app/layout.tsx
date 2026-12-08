@@ -37,11 +37,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const display = Bricolage_Grotesque({
-  variable: "--font-display",
-  subsets: ["latin"],
-});
-
 // Fonts for the tweak panel pickers. Not preloaded, so each one only
 // downloads when it is picked.
 const bricolageGrotesqueAlt = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], preload: false });
@@ -83,7 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} ${altFonts} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${altFonts} h-full antialiased`}
     >
       <body className="min-h-full">
         <TokenSync />
