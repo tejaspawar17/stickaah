@@ -12,7 +12,7 @@ import {
   RoundedBox,
 } from "@react-three/drei";
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
-import { SAMPLE_ART_SRC, applyMockup, drawSticker } from "@/lib/sticker-art";
+import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
@@ -21,6 +21,7 @@ import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
  * layers (displace + blended photo texture) and redraws when inputs change.
  */
 function useStickerTexture(borderMm: number, finish: Finish) {
+  const artSrc = useEditor((s) => s.artSrc);
   const stamp = finish === "stamp";
   const [state] = React.useState(() => {
     const canvas = document.createElement("canvas");
@@ -38,7 +39,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     const draw = async () => {
       if (cancelled) return;
       const [art, overlay, displace] = await Promise.all([
-        loadImage(SAMPLE_ART_SRC),
+        loadImage(artSrc),
         set?.overlay ? loadImage(set.overlay.src) : null,
         set?.displace ? loadImage(set.displace.src) : null,
       ]);
@@ -48,6 +49,12 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
         displace: displace && set?.displace ? { ...set.displace, img: displace } : undefined,
       });
+      // A resized canvas needs a fresh GPU texture, not an in-place update
+      const size = `${state.canvas.width}x${state.canvas.height}`;
+      if (state.tex.userData.size !== size) {
+        state.tex.dispose();
+        state.tex.userData.size = size;
+      }
       state.tex.needsUpdate = true;
       setAspect(state.canvas.width / state.canvas.height);
     };
@@ -57,7 +64,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, stamp, finish, state]);
+  }, [borderMm, stamp, finish, state, artSrc]);
   return { texture: state.tex, aspect };
 }
 
@@ -281,8 +288,8 @@ function BombedObject({ object, finish, borderMm }: { object: BombObject; finish
 }
 
 export default function StickerScene() {
-  const { step, finish, borderMm, object } = useEditor();
-  const bomb = step === "bomb";
+  const { view, finish, borderMm, object } = useEditor();
+  const bomb = view === "object";
   return (
     <Canvas
       key={bomb ? "bomb" : "tilt"}

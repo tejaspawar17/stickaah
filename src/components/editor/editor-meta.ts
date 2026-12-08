@@ -1,18 +1,8 @@
-/** Labels, icons and swatches for steps, finishes and objects. */
-import { CubeIcon, DownloadSimpleIcon, ScissorsIcon, SparkleIcon, UploadSimpleIcon, type Icon } from "@phosphor-icons/react";
+/** Labels and swatches for finishes and objects. */
 import {
   type BombObject,
   type Finish,
-  type Step,
 } from "@/lib/editor-store";
-
-export const STEP_META: Record<Step, { label: string; icon: Icon }> = {
-  upload: { label: "Upload", icon: UploadSimpleIcon },
-  cut: { label: "Cut", icon: ScissorsIcon },
-  finish: { label: "Finish", icon: SparkleIcon },
-  bomb: { label: "Bomb", icon: CubeIcon },
-  export: { label: "Export", icon: DownloadSimpleIcon },
-};
 
 export const FINISH_LABEL: Record<Finish, string> = {
   glossy: "Glossy",

@@ -1,8 +1,13 @@
 import { create } from "zustand";
+import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 
-export const STEPS = ["upload", "cut", "finish", "bomb", "export"] as const;
-export type Step = (typeof STEPS)[number];
-
+/**
+ * Editor state for the three-moment flow:
+ * 1. add art (a sample is loaded so there is always a sticker on screen)
+ * 2. pick a finish (the main playground)
+ * 3. save or share
+ * Cut settings and the object view are secondary, one tap away.
+ */
 export const FINISHES = [
   "glossy",
   "matte",
@@ -19,28 +24,50 @@ export type Finish = (typeof FINISHES)[number];
 export const OBJECTS = ["soda-can", "lemon", "traffic-cone", "floppy-disk"] as const;
 export type BombObject = (typeof OBJECTS)[number];
 
+export type View = "sticker" | "object";
+
+export const DEFAULTS = { finish: "glossy" as Finish, borderMm: 6, smoothing: 60 };
+
 type EditorState = {
-  step: Step;
+  view: View;
   finish: Finish;
   borderMm: number;
   smoothing: number;
   object: BombObject;
-  setStep: (step: Step) => void;
+  artSrc: string;
+  artName: string;
+  showArtwork: boolean;
+  setView: (view: View) => void;
   setFinish: (finish: Finish) => void;
   setBorderMm: (mm: number) => void;
   setSmoothing: (value: number) => void;
   setObject: (object: BombObject) => void;
+  setArt: (src: string, name: string) => void;
+  resetArt: () => void;
+  resetCut: () => void;
+  toggleArtwork: () => void;
 };
 
-export const useEditor = create<EditorState>((set) => ({
-  step: "upload",
-  finish: "holo",
-  borderMm: 6,
-  smoothing: 60,
+export const useEditor = create<EditorState>((set, get) => ({
+  view: "sticker",
+  finish: DEFAULTS.finish,
+  borderMm: DEFAULTS.borderMm,
+  smoothing: DEFAULTS.smoothing,
   object: "soda-can",
-  setStep: (step) => set({ step }),
+  artSrc: SAMPLE_ART_SRC,
+  artName: "Sample: duck",
+  showArtwork: false,
+  setView: (view) => set({ view }),
   setFinish: (finish) => set({ finish }),
   setBorderMm: (borderMm) => set({ borderMm }),
   setSmoothing: (smoothing) => set({ smoothing }),
   setObject: (object) => set({ object }),
+  setArt: (artSrc, artName) => {
+    const old = get().artSrc;
+    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    set({ artSrc, artName });
+  },
+  resetArt: () => get().setArt(SAMPLE_ART_SRC, "Sample: duck"),
+  resetCut: () => set({ borderMm: DEFAULTS.borderMm, smoothing: DEFAULTS.smoothing }),
+  toggleArtwork: () => set((s) => ({ showArtwork: !s.showArtwork })),
 }));
