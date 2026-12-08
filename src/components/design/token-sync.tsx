@@ -16,6 +16,7 @@ export function TokenSync() {
 
   const displayFont = useDesignTokens((s) => s.displayFont);
   const uiFont = useDesignTokens((s) => s.uiFont);
+  const headingWeight = useDesignTokens((s) => s.headingWeight);
   React.useEffect(() => {
     const root = document.documentElement;
     const d = DISPLAY_FONTS.find((f) => f.id === displayFont) ?? DISPLAY_FONTS[0];
@@ -27,8 +28,9 @@ export function TokenSync() {
       root.style.setProperty("--display-weight", String(d.weight));
       root.style.setProperty("--display-tracking", d.tracking);
     }
+    if (headingWeight != null) root.style.setProperty("--display-weight", String(headingWeight));
     if (u.id === UI_FONTS[0].id) root.style.removeProperty("--font-ui");
     else root.style.setProperty("--font-ui", `var(${u.cssVar})`);
-  }, [displayFont, uiFont]);
+  }, [displayFont, uiFont, headingWeight]);
   return null;
 }

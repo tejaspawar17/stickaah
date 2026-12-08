@@ -14,6 +14,7 @@ import {
   Geist_Mono,
   Gloock,
   Instrument_Serif,
+  Inter,
   Inter_Tight,
   Manrope,
   Onest,
@@ -39,12 +40,11 @@ const geistMono = Geist_Mono({
 const display = Bricolage_Grotesque({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
 });
 
 // Fonts for the tweak panel pickers. Not preloaded, so each one only
 // downloads when it is picked.
-const bricolageGrotesqueAlt = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["600", "700", "800"], preload: false });
+const bricolageGrotesqueAlt = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], preload: false });
 const instrumentSerifAlt = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"], preload: false });
 const frauncesAlt = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], preload: false });
 const dmSerifDisplayAlt = DM_Serif_Display({ variable: "--font-dm-serif", subsets: ["latin"], weight: "400", preload: false });
@@ -58,13 +58,14 @@ const bagelFatOneAlt = Bagel_Fat_One({ variable: "--font-bagel", subsets: ["lati
 const climateCrisisAlt = Climate_Crisis({ variable: "--font-climate", subsets: ["latin"], preload: false });
 const bigShouldersAlt = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin"], preload: false });
 const familjenGroteskAlt = Familjen_Grotesk({ variable: "--font-familjen", subsets: ["latin"], preload: false });
+const interAlt = Inter({ variable: "--font-inter", subsets: ["latin"], preload: false });
 const interTightAlt = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], preload: false });
 const dmSansAlt = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], preload: false });
 const manropeAlt = Manrope({ variable: "--font-manrope", subsets: ["latin"], preload: false });
 const plusJakartaSansAlt = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], preload: false });
 const figtreeAlt = Figtree({ variable: "--font-figtree", subsets: ["latin"], preload: false });
 const onestAlt = Onest({ variable: "--font-onest", subsets: ["latin"], preload: false });
-const altFonts = [bricolageGrotesqueAlt, instrumentSerifAlt, frauncesAlt, dmSerifDisplayAlt, gloockAlt, youngSerifAlt, unboundedAlt, syneAlt, spaceGroteskAlt, archivoBlackAlt, bagelFatOneAlt, climateCrisisAlt, bigShouldersAlt, familjenGroteskAlt, interTightAlt, dmSansAlt, manropeAlt, plusJakartaSansAlt, figtreeAlt, onestAlt]
+const altFonts = [interAlt, bricolageGrotesqueAlt, instrumentSerifAlt, frauncesAlt, dmSerifDisplayAlt, gloockAlt, youngSerifAlt, unboundedAlt, syneAlt, spaceGroteskAlt, archivoBlackAlt, bagelFatOneAlt, climateCrisisAlt, bigShouldersAlt, familjenGroteskAlt, interTightAlt, dmSansAlt, manropeAlt, plusJakartaSansAlt, figtreeAlt, onestAlt]
   .map((f) => f.variable)
   .join(" ");
 

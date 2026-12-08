@@ -116,11 +116,11 @@ export function TweakPanel() {
     if (window.matchMedia("(min-width: 1024px)").matches) setOpen(true);
   }, []);
   const [copied, setCopied] = React.useState(false);
-  const { knobs, springs, displayFont, uiFont, setDisplayFont, setUiFont, setKnob, setSpring, reset } = useDesignTokens();
+  const { knobs, springs, displayFont, uiFont, headingWeight, setHeadingWeight, setDisplayFont, setUiFont, setKnob, setSpring, reset } = useDesignTokens();
   const smooth = useSpring("smooth");
 
   const copy = async () => {
-    await navigator.clipboard.writeText(exportTokens({ knobs, springs, displayFont, uiFont }));
+    await navigator.clipboard.writeText(exportTokens({ knobs, springs, displayFont, uiFont, headingWeight }));
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
@@ -152,6 +152,33 @@ export function TweakPanel() {
             </header>
 
             <div className="flex flex-col gap-6 overflow-y-auto px-4 py-4">
+              <section className="flex flex-col gap-3">
+                <h3 className="text-caption font-semibold tracking-wide text-subtle uppercase">Heading weight</h3>
+                <Row
+                  label="Lighter ← → Bolder"
+                  value={headingWeight == null ? `Font default (${(DISPLAY_FONTS.find((f) => f.id === displayFont) ?? DISPLAY_FONTS[0]).weight})` : String(headingWeight)}
+                >
+                  <Slider
+                    aria-label="Heading weight"
+                    min={300}
+                    max={900}
+                    step={100}
+                    value={[headingWeight ?? (DISPLAY_FONTS.find((f) => f.id === displayFont) ?? DISPLAY_FONTS[0]).weight]}
+                    onValueChange={([v]) => setHeadingWeight(v)}
+                  />
+                </Row>
+                <p className="text-caption text-subtle">
+                  Only fonts with several weights respond. Serifs like Instrument Serif come in one weight.
+                  {headingWeight != null && (
+                    <>
+                      {" "}
+                      <button type="button" className="text-foreground underline underline-offset-2" onClick={() => setHeadingWeight(null)}>
+                        Use font default
+                      </button>
+                    </>
+                  )}
+                </p>
+              </section>
               <FontList
                 title="Display font"
                 hint="Logo and headings"

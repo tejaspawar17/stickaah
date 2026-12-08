@@ -55,6 +55,7 @@ export type UiFont = { id: string; name: string; note: string; cssVar: string };
 /** Headings and the logo. Any of these can go with any interface font. */
 export const DISPLAY_FONTS: DisplayFont[] = [
   { id: "bricolage", name: "Bricolage Grotesque", note: "Chunky, friendly grotesk (current)", cssVar: "--font-bricolage", weight: 800, tracking: "-0.025em" },
+  { id: "inter", name: "Inter", note: "What Endless Tools uses. Quiet and precise", cssVar: "--font-inter", weight: 600, tracking: "-0.03em" },
   { id: "instrument-serif", name: "Instrument Serif", note: "Editorial serif, very current", cssVar: "--font-instrument-serif", weight: 400, tracking: "-0.01em" },
   { id: "fraunces", name: "Fraunces", note: "Soft, warm, a bit retro", cssVar: "--font-fraunces", weight: 600, tracking: "-0.02em" },
   { id: "dm-serif", name: "DM Serif Display", note: "High-contrast classic", cssVar: "--font-dm-serif", weight: 400, tracking: "-0.01em" },
@@ -73,6 +74,7 @@ export const DISPLAY_FONTS: DisplayFont[] = [
 /** Everything else: buttons, labels, body text. */
 export const UI_FONTS: UiFont[] = [
   { id: "geist-sans", name: "Geist", note: "Clean, Vercel-like (current)", cssVar: "--font-geist-sans" },
+  { id: "inter", name: "Inter", note: "What Endless Tools uses (at weight 500)", cssVar: "--font-inter" },
   { id: "inter-tight", name: "Inter Tight", note: "Neutral, compact, the safe pro choice", cssVar: "--font-inter-tight" },
   { id: "dm-sans", name: "DM Sans", note: "Soft geometric", cssVar: "--font-dm-sans" },
   { id: "manrope", name: "Manrope", note: "Rounded, modern", cssVar: "--font-manrope" },
@@ -104,6 +106,9 @@ type TokenState = {
   springs: Record<SpringName, SpringValues>;
   displayFont: string;
   uiFont: string;
+  /** Heading weight override. null = the font's own default. */
+  headingWeight: number | null;
+  setHeadingWeight: (w: number | null) => void;
   setDisplayFont: (id: string) => void;
   setUiFont: (id: string) => void;
   setKnob: (id: KnobId, value: number) => void;
@@ -120,12 +125,14 @@ export const useDesignTokens = create<TokenState>()(
       uiFont: UI_FONTS[0].id,
       setDisplayFont: (displayFont) => set({ displayFont }),
       setUiFont: (uiFont) => set({ uiFont }),
+      headingWeight: null,
+      setHeadingWeight: (headingWeight) => set({ headingWeight }),
       setKnob: (id, value) => set((s) => ({ knobs: { ...s.knobs, [id]: value } })),
       setSpring: (name, patch) =>
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
-      reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id }),
+      reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }),
     }),
-    { name: "stickaah-design-tokens", version: 2, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id }) as TokenState },
+    { name: "stickaah-design-tokens", version: 2, migrate: (old) => ({ ...(old as object), displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
   ),
 );
 
@@ -141,12 +148,12 @@ export function knobCss(id: KnobId, value: number) {
 }
 
 /** The current values as text, ready to paste back to Claude. */
-export function exportTokens(state: Pick<TokenState, "knobs" | "springs" | "displayFont" | "uiFont">) {
+export function exportTokens(state: Pick<TokenState, "knobs" | "springs" | "displayFont" | "uiFont" | "headingWeight">) {
   const d = DISPLAY_FONTS.find((f) => f.id === state.displayFont) ?? DISPLAY_FONTS[0];
   const u = UI_FONTS.find((f) => f.id === state.uiFont) ?? UI_FONTS[0];
   const lines = KNOBS.map((k) => `--${k.id}: ${knobCss(k.id, state.knobs[k.id])};`);
   const springs = (Object.keys(state.springs) as SpringName[]).map(
     (n) => `${n}: stiffness ${state.springs[n].stiffness}, damping ${state.springs[n].damping}`,
   );
-  return ["Stickaah tokens", `Display font: ${d.name}`, `Interface font: ${u.name}`, ...lines, "", "Springs", ...springs].join("\n");
+  return ["Stickaah tokens", `Display font: ${d.name}`, `Interface font: ${u.name}`, `Heading weight: ${state.headingWeight ?? d.weight}`, ...lines, "", "Springs", ...springs].join("\n");
 }
