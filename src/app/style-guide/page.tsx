@@ -72,6 +72,8 @@ export default function StyleGuide() {
             <ArrowLeft /> Back to the editor
           </Link>
         </Button>
+        {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG logo */}
+        <img src="/brand/stickaah-logo.svg" alt="Stickaah logo" width={194} height={60} className="h-14 w-auto -rotate-3 self-start sm:h-16" />
         <h1 className="font-[family-name:var(--font-display)] text-4xl font-extrabold tracking-tight sm:text-6xl">
           Stickaah style guide
         </h1>

@@ -44,14 +44,16 @@ export function Toolbar() {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 lg:p-5">
       <div className="pointer-events-auto flex items-center gap-2">
-        <Group className="pr-3">
+        <Group className="px-1">
           <Link href="/" className="flex items-center gap-2 rounded-[12px] px-2 py-1.5" aria-label="Stickaah home">
-            <span aria-hidden className="grid size-7 -rotate-6 place-items-center rounded-[9px] bg-accent font-[family-name:var(--font-display)] text-sm font-extrabold text-accent-foreground shadow-[0_0_0_2px_var(--sticker-paper)]">
-              S
-            </span>
-            <span className="hidden font-[family-name:var(--font-display)] text-[17px] leading-none font-extrabold tracking-tight sm:inline">
-              Stickaah
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG logo */}
+            <img
+              src="/brand/stickaah-logo.svg"
+              alt="Stickaah"
+              width={91}
+              height={28}
+              className="h-7 w-auto -rotate-3 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-105 hover:rotate-0"
+            />
           </Link>
         </Group>
         <Group className="hidden md:flex">
