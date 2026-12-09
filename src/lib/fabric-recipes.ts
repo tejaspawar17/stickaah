@@ -101,7 +101,7 @@ function splitLight(shade: Float32Array, mask: (j: number) => boolean, w: number
   return { shadows: sh, highlights: hi };
 }
 
-export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null; outline?: HTMLImageElement | null; fill?: HTMLImageElement | null };
+export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null; outline?: HTMLImageElement | null; outlineShade?: HTMLImageElement | null; fill?: HTMLImageElement | null; fillShade?: HTMLImageElement | null };
 
 /** A grey layer from a 0..1 field, mapped to lo..hi. */
 function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number) {
@@ -135,6 +135,7 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   const layers: Layer[] = [];
   // Satin columns: the Sampler stitch strip bent along each outline
   const rim = new Float32Array(w * h);
+  const rimShade = new Float32Array(w * h).fill(1);
   const edge = new Float32Array(w * h);
   if (maps.outline) {
     const shapeMask = new Uint8Array(w * h);
@@ -151,24 +152,32 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
       len += Math.hypot(lp[(i + 2) % n] - lp[i], lp[(i + 3) % n] - lp[i + 1]);
     }
     for (let j = 0; j < shapeMask.length; j++) if (shapeMask[j] && !artMask[j]) area++;
-    const rimW = Math.max(6, (area / Math.max(1, len)) * 1.15);
-    const draw = (mask: Uint8Array, width: number, into: Float32Array, phase: number) => {
+    const rimW = Math.max(6, (area / Math.max(1, len)) * 1.05);
+    const draw = (mask: Uint8Array, width: number, into: Float32Array, phase: number, strip = maps.outline!) => {
       const c = canvasOf(w, h);
       const g = c.getContext("2d", { willReadFrequently: true })!;
       g.fillStyle = "#000";
       g.fillRect(0, 0, w, h);
-      strokeStrip(g, traceLoops(mask, w, h), mask, w, maps.outline!, width, phase);
+      strokeStrip(g, traceLoops(mask, w, h), mask, w, strip, width, phase);
       const d = g.getImageData(0, 0, w, h).data;
       for (let i = 0, j = 0; j < into.length; i += 4, j++) into[j] = d[i] / 255;
     };
     draw(shapeMask, rimW + 2, rim, 0);
-    draw(artMask, Math.max(5, u * 6), edge, 977);
+    if (maps.outlineShade) draw(shapeMask, rimW + 2, rimShade, 0, maps.outlineShade);
+    else draw(artMask, Math.max(5, u * 6), edge, 977);
   }
 
   // Fill stitches over the art
   // (twill yarn goes into the height map below, so it is lit as round ridges)
-  const fillH = maps.fill ? tiledMap(maps.fill, w, h, u * 150, 0) : null;
-  if (fillH) {
+  const yarn = !!maps.fillShade;
+  const fillH = maps.fill ? tiledMap(maps.fill, w, h, yarn ? u * 115 : u * 150, yarn ? 90 : 0) : null;
+  if (fillH && maps.fillShade) {
+    // Blender yarn render, lit from above: its shading goes on as a Multiply
+    const sh = tiledMap(maps.fillShade, w, h, u * 115, 90);
+    const g = new Float32Array(w * h).fill(1);
+    for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = sh[j];
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.6 });
+  } else if (fillH) {
     // Soft groove shadow between the yarns
     const g = new Float32Array(w * h).fill(1);
     for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = 0.55 + 0.45 * Math.sqrt(fillH[j]);
@@ -186,7 +195,7 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     if (isRim(j)) {
       const s = maps.outline ? rim[j] : 0.6;
       height[j] = 0.35 + s * 0.9 + (fillH && s < 0.08 ? fillH[j] * 0.25 : 0);
-      ao[j] = 0.8 + 0.2 * Math.min(1, s * 1.5);
+      ao[j] = maps.outlineShade ? (s > 0.02 ? 0.2 + 0.85 * rimShade[j] : 1) : 0.8 + 0.2 * Math.min(1, s * 1.5);
     } else {
       const s = edge[j];
       height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8 + (fillH ? fillH[j] * 0.3 * (1 - Math.min(1, s * 2)) : 0);

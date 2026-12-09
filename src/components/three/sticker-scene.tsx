@@ -53,15 +53,17 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);
       } else if ((finish === "fabric" || finish === "stitch") && art) {
-        const [satin, twill, outline, fill] = await Promise.all([
+        const [satin, twill, outline, fill, outlineShade, fillShade] = await Promise.all([
           loadImage("/textures/fabric/satin_shade.jpg"),
           loadImage("/textures/fabric/twill_shade.jpg"),
-          finish === "fabric" ? loadImage("/textures/fabric/merrow_strip.png") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/twill_fill.png") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/merrow_height.png") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/yarn_height.png") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/merrow_shade.jpg") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/yarn_shade.jpg") : null,
         ]);
         if (cancelled) return;
         if (finish === "stitch") stitchesRecipe(state.canvas, layout, art, { satin, twill });
-        else embroideryRecipe(state.canvas, layout, art, { satin, twill, outline, fill });
+        else embroideryRecipe(state.canvas, layout, art, { satin, twill, outline, fill, outlineShade, fillShade });
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {
