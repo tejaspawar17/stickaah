@@ -173,15 +173,15 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
 
   // Twill backing (Blender yarn) shows wherever the merrow doesn't cover
   const yarn = !!maps.fillShade;
-  const fillH = maps.fill ? tiledMap(maps.fill, w, h, yarn ? u * 115 : u * 150, yarn ? 90 : 0) : null;
+  const fillH = maps.fill ? tiledMap(maps.fill, w, h, yarn ? u * 57 : u * 150, yarn ? 90 : 0) : null;
   // Fill stitches over the art (Blender: staggered short stitches)
-  const stH = maps.stitch ? tiledMap(maps.stitch, w, h, u * 60, -14) : null;
+  const stH = maps.stitch ? tiledMap(maps.stitch, w, h, u * 47, -14) : null;
   const onBacking = (j: number) => (stH ? !isArt(j) : isArt(j) || isRim(j)) && (isArt(j) || rim[j] < 0.08);
   if (fillH && maps.fillShade) {
-    const sh = tiledMap(maps.fillShade, w, h, u * 115, 90);
+    const sh = tiledMap(maps.fillShade, w, h, u * 57, 90);
     const g = new Float32Array(w * h).fill(1);
     for (let j = 0; j < g.length; j++) if (shape[j] >= 0.5 && onBacking(j)) g[j] = sh[j];
-    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: stH ? 0.45 : 0.6 });
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: stH ? 0.7 : 0.6 });
   } else if (fillH) {
     const g = new Float32Array(w * h).fill(1);
     for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = 0.55 + 0.45 * Math.sqrt(fillH[j]);
@@ -196,7 +196,7 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   // on the backing because the stitches stand up off it
   let artIn = (j: number) => isArt(j);
   if (stH && maps.stitchShade) {
-    const sh = tiledMap(maps.stitchShade, w, h, u * 60, -14);
+    const sh = tiledMap(maps.stitchShade, w, h, u * 47, -14);
     const edgeBlur = artAlpha(w, h, layout, art, Math.max(2, Math.round(u * 1.2)));
     const cut = new Uint8Array(w * h);
     const img0 = ctx.getImageData(0, 0, w, h);
@@ -216,10 +216,13 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     const g = new Float32Array(w * h).fill(1);
     const hi = new Float32Array(w * h);
     for (let j = 0; j < g.length; j++) if (artIn(j)) {
-      g[j] = 0.5 + 0.5 * Math.min(1, sh[j] * 1.25);
-      hi[j] = Math.max(0, sh[j] - 0.72) * 2.2; // thread sheen on the stitch tops
+      // Dark gaps between stitches (from the height), lit thread on top
+      const t = Math.min(1, Math.max(0, (stH[j] - 0.06) / 0.3));
+      const top = t * t * (3 - 2 * t);
+      g[j] = 0.62 + 0.38 * top * (0.75 + 0.25 * Math.min(1, sh[j] * 1.2));
+      hi[j] = Math.max(0, sh[j] - 0.6) * 1.8 * top; // thread sheen on the stitch tops
     }
-    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.75 }, { src: greyLayer(hi, w, h, 0, 1), mode: "screen", opacity: 0.45 });
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.85 }, { src: greyLayer(hi, w, h, 0, 1), mode: "screen", opacity: 0.55 });
     // Soft shadow of the raised stitching, down and to the right
     const c = canvasOf(w, h);
     const sg = c.getContext("2d", { willReadFrequently: true })!;
@@ -244,7 +247,7 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
       height[j] = 0.35 + s * 0.9 + (fillH && s < 0.08 ? fillH[j] * 0.25 : 0);
       ao[j] = maps.outlineShade ? (s > 0.02 ? 0.2 + 0.85 * rimShade[j] : 1) : 0.8 + 0.2 * Math.min(1, s * 1.5);
     } else if (stH) {
-      height[j] = 0.75 + artSoft[j] * 0.25 + stH[j] * 0.25;
+      height[j] = 0.75 + artSoft[j] * 0.25 + stH[j] * 0.1;
     } else {
       const s = edge[j];
       height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8 + (fillH ? fillH[j] * 0.3 * (1 - Math.min(1, s * 2)) : 0);
@@ -258,8 +261,28 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     { src: lit.highlights, mode: "screen", opacity: 0.6 },
     { src: noiseLayer(w, h, 70), mode: "overlay", opacity: 0.15 },
   );
+  if (stH) layers.push({ src: noiseLayer(w, h, 120), mode: "vivid-light", opacity: 0.3 });
   const img = ctx.getImageData(0, 0, w, h);
   composite(img, layers);
+  if (stH) {
+    // The PSD's Levels + Hue/Saturation on the thread: richer, brighter colour
+    const d = img.data;
+    for (let j = 0, i = 0; j < shape.length; j++, i += 4) {
+      if (shape[j] < 0.5) continue;
+      if (!artIn(j)) {
+        // Border thread: levels up to a clean white like the mockup
+        for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, d[i + c] * 1.12 + 6);
+        continue;
+      }
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      for (let c = 0; c < 3; c++) {
+        let v = l + (d[i + c] - l) * (1 + 0.9 * (1 - l / 255)); // saturation, more in the gaps so they stay warm, not olive
+        v = (v - 12) * (255 / 228);                 // levels: black 12, white 240
+        d[i + c] = Math.max(0, Math.min(255, v));
+      }
+    }
+  }
   ctx.putImageData(img, 0, 0);
 }
 
