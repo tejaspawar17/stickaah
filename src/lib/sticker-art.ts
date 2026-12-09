@@ -267,8 +267,9 @@ function drawDieCut(
   const d = img.data;
   for (let i = 3; i < d.length; i += 4) {
     // Cut at ~55% so the border ends up close to the chosen width
-    const t = Math.min(1, Math.max(0, (d[i] / 255 - 0.5) / 0.1));
-    d[i] = t * 255;
+    // Hard cut: the 3D sticker uses alpha testing, and soft edge pixels
+    // would pick up dark fringes from the transparent area
+    d[i] = d[i] > 140 ? 255 : 0;
     d[i - 3] = d[i - 2] = d[i - 1] = 255;
   }
   bc.putImageData(img, 0, 0);

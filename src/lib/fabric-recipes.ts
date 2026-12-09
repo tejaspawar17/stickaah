@@ -134,12 +134,12 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   const layers: Layer[] = [];
   // Smart-object style: real thread renders from Blender, laid over the art
   if (maps.satin) {
-    const satin = tiledMap(maps.satin, w, h, u * 42, -12);
+    const satin = tiledMap(maps.satin, w, h, u * 50, -12);
     const l = splitLight(satin, isArt, w, h, 1.4);
     layers.push({ src: l.shadows, mode: "multiply", opacity: 0.55 }, { src: l.highlights, mode: "screen", opacity: 0.7 });
   }
   if (maps.twill) {
-    const tw = tiledMap(maps.twill, w, h, u * 34, 45);
+    const tw = tiledMap(maps.twill, w, h, u * 40, 45);
     const l = splitLight(tw, isBack, w, h, 2.5);
     layers.push({ src: l.shadows, mode: "multiply", opacity: 0.8 }, { src: l.highlights, mode: "screen", opacity: 0.5 });
   }
@@ -214,7 +214,7 @@ export function stitchesRecipe(canvas: HTMLCanvasElement, layout: Layout, art: H
   const layers: Layer[] = [];
   if (maps.twill) {
     // Real woven threads from Blender in place of the drawn lattice
-    const tw = tiledMap(maps.twill, w, h, u * 26, 30);
+    const tw = tiledMap(maps.twill, w, h, u * 31, 30);
     const l = splitLight(tw, (j) => shape[j] >= 0.5, w, h, 2.6);
     for (let j = 0; j < ao.length; j++) ao[j] = 1 - (1 - ao[j]) * 0.35;
     layers.push({ src: l.shadows, mode: "multiply", opacity: 0.85 }, { src: l.highlights, mode: "screen", opacity: 0.55 });
