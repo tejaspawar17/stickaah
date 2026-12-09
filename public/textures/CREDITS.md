@@ -10,3 +10,8 @@ All textures here are CC0 (public domain) 1K scans. Attribution is not required,
 | foil_nor | Foil001 | [ambientCG](https://ambientcg.com/view?id=Foil001) |
 
 Licences: [Poly Haven](https://polyhaven.com/license), [ambientCG](https://docs.ambientcg.com/license/).
+
+## fabric/ (Stickaah originals)
+satin_* and twill_* were modelled and rendered for Stickaah in Blender
+(procedural thread geometry, top-down orthographic bake, 9 Dec 2026).
+No third-party assets. Free to use with this project.

@@ -4,7 +4,7 @@
  * drawn in code: height maps for the threads, lit and blended with the same
  * layer engine as the other finishes.
  */
-import { composite, relief } from "./layer-engine";
+import { composite, relief, type Layer } from "./layer-engine";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Layout = { pad: number; scale: number; artRect?: Rect };
@@ -58,6 +58,50 @@ function noiseLayer(w: number, h: number, amount: number) {
   return n;
 }
 
+/**
+ * A baked Blender map tiled across the canvas (tile = its size in canvas px,
+ * turned by `angle` degrees), returned as grey 0..1 values.
+ */
+function tiledMap(img: HTMLImageElement, w: number, h: number, tile: number, angle = 0) {
+  const c = canvasOf(w, h);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const pat = ctx.createPattern(img, "repeat")!;
+  const k = tile / img.width;
+  pat.setTransform(new DOMMatrix().rotate(angle).scale(k, k));
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const out = new Float32Array(w * h);
+  for (let i = 0, j = 0; j < out.length; i += 4, j++) out[j] = d[i] / 255;
+  return out;
+}
+
+/**
+ * Splits a lit render into the two layers a mockup uses: shadows (darker than
+ * its average, for Multiply) and highlights (lighter, for Screen), each only
+ * where `mask` is set.
+ */
+function splitLight(shade: Float32Array, mask: (j: number) => boolean, w: number, h: number, gain: number) {
+  let sum = 0;
+  for (let j = 0; j < shade.length; j += 7) sum += shade[j];
+  const mean = sum / Math.ceil(shade.length / 7);
+  const sh = new ImageData(w, h);
+  const hi = new ImageData(w, h);
+  for (let j = 0, i = 0; j < shade.length; j++, i += 4) {
+    if (!mask(j)) continue;
+    const d = (shade[j] - mean) * gain;
+    const s = Math.max(0, Math.min(1, 1 + Math.min(0, d))) * 255;
+    const l = Math.max(0, Math.min(1, Math.max(0, d))) * 255;
+    sh.data[i] = sh.data[i + 1] = sh.data[i + 2] = s;
+    sh.data[i + 3] = 255;
+    hi.data[i] = hi.data[i + 1] = hi.data[i + 2] = l;
+    hi.data[i + 3] = 255;
+  }
+  return { shadows: sh, highlights: hi };
+}
+
+export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null };
+
 /** A grey layer from a 0..1 field, mapped to lo..hi. */
 function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number) {
   const img = new ImageData(w, h);
@@ -70,41 +114,10 @@ function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number
 }
 
 /**
- * Satin fill like a real embroidery machine: short "rice grain" stitches in
- * staggered rows, each a rounded bundle of fibres, with dark gaps between.
- */
-function satinGrains(x: number, y: number, len: number, rowH: number) {
-  // Rows tilt a little, like the reference
-  const tx = x * 0.985 + y * 0.17;
-  const ty = -x * 0.17 + y * 0.985;
-  const row = Math.floor(ty / rowH);
-  const off = hash(row, 3) * len;
-  const fx = tx + off;
-  const cell = Math.floor(fx / len);
-  const L = len * (0.8 + 0.4 * hash(cell, row));
-  const u = (fx - cell * len) / L - 0.5;
-  const v = (ty - row * rowH) / rowH - 0.5;
-  const d = 1 - (u * u) / 0.27 - (v * v) / 0.24;
-  if (d <= 0) return 0;
-  // Fibres along the stitch
-  const fibre = 0.7 + 0.3 * hash(row * 31 + cell, Math.floor((ty * 4) / rowH) + Math.floor(fx / 2));
-  return Math.sqrt(d) * fibre;
-}
-
-/** Diagonal twill ribs, for the patch backing. */
-function twill(x: number, y: number, p: number) {
-  const a = (x + y) / p;
-  const k = Math.floor(a);
-  const f = a - k;
-  const fibre = 0.85 + 0.15 * hash(k, Math.floor((x - y) / (p * 0.6)));
-  return Math.sin(f * Math.PI) * fibre;
-}
-
-/**
  * Embroidered patch: the art in satin stitches, raised over a white twill
  * patch, with a rounded merrow rim around the die-cut edge.
  */
-export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageElement) {
+export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageElement, maps: FabricMaps = { satin: null, twill: null }) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -114,43 +127,49 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   const rimW = Math.max(6, Math.round(u * 4.5));
   const shapeSoft = shapeAlpha(canvas, rimW);
   const shape = shapeAlpha(canvas);
+  const isArt = (j: number) => shape[j] >= 0.5 && inArt[j] > 0.5;
+  const isRim = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5 && shapeSoft[j] < 0.97;
+  const isBack = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5 && shapeSoft[j] >= 0.97;
 
-  const len = Math.max(12, u * 10);
-  const rowH = Math.max(5, u * 3.6);
+  const layers: Layer[] = [];
+  // Smart-object style: real thread renders from Blender, laid over the art
+  if (maps.satin) {
+    const satin = tiledMap(maps.satin, w, h, u * 42, -12);
+    const l = splitLight(satin, isArt, w, h, 1.4);
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.55 }, { src: l.highlights, mode: "screen", opacity: 0.7 });
+  }
+  if (maps.twill) {
+    const tw = tiledMap(maps.twill, w, h, u * 34, 45);
+    const l = splitLight(tw, isBack, w, h, 2.5);
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.8 }, { src: l.highlights, mode: "screen", opacity: 0.5 });
+  }
+
+  // Raised stitching over the backing, and the rounded merrow rim
   const height = new Float32Array(w * h);
-  const ao = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
       const j = y * w + x;
       if (shape[j] < 0.5) continue;
-      if (inArt[j] > 0.5) {
-        const g = satinGrains(x, y, len, rowH);
-        height[j] = 0.6 + artSoft[j] * 0.8 + g * 0.5;
-        ao[j] = 0.45 + 0.55 * g;
-      } else if (shapeSoft[j] < 0.97) {
-        // Merrow rim: rounded across the edge, threads wrap over it
+      if (isRim(j)) {
         const t = Math.min(1, Math.max(0, (shapeSoft[j] - 0.5) / 0.47));
         const gx = shapeSoft[j + 1] - shapeSoft[j - 1];
         const gy = shapeSoft[j + w] - shapeSoft[j - w];
         const along = (x * -gy + y * gx) / (Math.hypot(gx, gy) + 1e-6);
         const thread = 0.75 + 0.25 * Math.sin((along / Math.max(2, u * 1.1)) * Math.PI);
         height[j] = Math.sin(t * Math.PI) * 0.9 * thread + 0.3;
-        ao[j] = 0.7 + 0.3 * thread * Math.sin(t * Math.PI);
       } else {
-        const tw = twill(x, y, Math.max(4, u * 2.6));
-        height[j] = 0.3 + tw * 0.12;
-        ao[j] = 0.72 + 0.28 * tw;
+        height[j] = 0.3 + artSoft[j] * 0.9;
       }
     }
   }
   const lit = relief(height, w, h, { strength: 5, angle: 100 });
+  layers.push(
+    { src: lit.shadows, mode: "multiply", opacity: 0.55 },
+    { src: lit.highlights, mode: "screen", opacity: 0.5 },
+    { src: noiseLayer(w, h, 70), mode: "overlay", opacity: 0.18 },
+  );
   const img = ctx.getImageData(0, 0, w, h);
-  composite(img, [
-    { src: greyLayer(ao, w, h, 0.45, 1), mode: "multiply", opacity: 0.55 },
-    { src: lit.shadows, mode: "multiply", opacity: 0.45 },
-    { src: lit.highlights, mode: "screen", opacity: 0.7 },
-    { src: noiseLayer(w, h, 90), mode: "overlay", opacity: 0.25 },
-  ]);
+  composite(img, layers);
   ctx.putImageData(img, 0, 0);
 }
 
@@ -159,7 +178,7 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
  * soft thread bumps, heavy thread noise (the mockup's Noise on Vivid Light
  * 50%) and an inner shadow where the print meets the cloth.
  */
-export function stitchesRecipe(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageElement) {
+export function stitchesRecipe(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageElement, maps: FabricMaps = { satin: null, twill: null }) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -192,12 +211,21 @@ export function stitchesRecipe(canvas: HTMLCanvasElement, layout: Layout, art: H
     }
   }
   const lit = relief(height, w, h, { strength: 4, angle: 110 });
-  const img = ctx.getImageData(0, 0, w, h);
-  composite(img, [
+  const layers: Layer[] = [];
+  if (maps.twill) {
+    // Real woven threads from Blender in place of the drawn lattice
+    const tw = tiledMap(maps.twill, w, h, u * 26, 30);
+    const l = splitLight(tw, (j) => shape[j] >= 0.5, w, h, 2.6);
+    for (let j = 0; j < ao.length; j++) ao[j] = 1 - (1 - ao[j]) * 0.35;
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.85 }, { src: l.highlights, mode: "screen", opacity: 0.55 });
+  }
+  layers.push(
     { src: greyLayer(ao, w, h, 0.2, 1), mode: "multiply", opacity: 0.6 },
-    { src: lit.shadows, mode: "multiply", opacity: 0.5 },
-    { src: lit.highlights, mode: "screen", opacity: 0.45 },
-    { src: noiseLayer(w, h, 110), mode: "vivid-light", opacity: 0.5 },
-  ]);
+    { src: lit.shadows, mode: "multiply", opacity: maps.twill ? 0.3 : 0.5 },
+    { src: lit.highlights, mode: "screen", opacity: maps.twill ? 0.3 : 0.45 },
+    { src: noiseLayer(w, h, 110), mode: "vivid-light", opacity: 0.4 },
+  );
+  const img = ctx.getImageData(0, 0, w, h);
+  composite(img, layers);
   ctx.putImageData(img, 0, 0);
 }
