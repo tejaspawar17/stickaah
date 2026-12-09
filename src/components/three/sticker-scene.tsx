@@ -14,7 +14,8 @@ import {
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { crumpledRecipe, embroideryRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
+import { crumpledRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
+import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
 import { BAKED_FINISHES, bakedProps, finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
 /**
@@ -52,7 +53,8 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);
       } else if ((finish === "fabric" || finish === "stitch") && art) {
-        embroideryRecipe(state.canvas, layout, art, finish === "stitch" ? "woven" : "patch");
+        if (finish === "stitch") stitchesRecipe(state.canvas, layout, art);
+        else embroideryRecipe(state.canvas, layout, art);
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {

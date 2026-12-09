@@ -6,7 +6,7 @@
  * colour burn, and can't do Levels or relief).
  */
 
-export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "soft-light" | "color-burn" | "linear-light";
+export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "soft-light" | "color-burn" | "linear-light" | "vivid-light";
 
 export type Layer = {
   /** Same size as the base. A plain colour string fills the whole layer. */
@@ -25,6 +25,8 @@ const blendFns: Record<BlendMode, (b: number, s: number) => number> = {
     s <= 0.5 ? b - (1 - 2 * s) * b * (1 - b) : b + (2 * s - 1) * ((b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b)) - b),
   "color-burn": (b, s) => (b >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s)),
   "linear-light": (b, s) => Math.min(1, Math.max(0, b + 2 * s - 1)),
+  "vivid-light": (b, s) =>
+    s <= 0.5 ? (s <= 0 ? 0 : Math.max(0, 1 - (1 - b) / (2 * s))) : s >= 1 ? 1 : Math.min(1, b / (2 * (1 - s))),
 };
 
 function hexToRgb(hex: string): [number, number, number] {
