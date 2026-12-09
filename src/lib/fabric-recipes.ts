@@ -101,7 +101,7 @@ function splitLight(shade: Float32Array, mask: (j: number) => boolean, w: number
   return { shadows: sh, highlights: hi };
 }
 
-export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null; outline?: HTMLImageElement | null; outlineShade?: HTMLImageElement | null; fill?: HTMLImageElement | null; fillShade?: HTMLImageElement | null };
+export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null; outline?: HTMLImageElement | null; outlineShade?: HTMLImageElement | null; fill?: HTMLImageElement | null; fillShade?: HTMLImageElement | null; stitch?: HTMLImageElement | null; stitchShade?: HTMLImageElement | null };
 
 /** A grey layer from a 0..1 field, mapped to lo..hi. */
 function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number) {
@@ -164,23 +164,25 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     };
     // Thread count of the merrow edge: the Blender strip packed 1.8x tighter
     const dens = maps.outlineShade ? 1.8 : 1;
-    draw(shapeMask, rimW + 2, rim, 0, maps.outline!, dens);
-    if (maps.outlineShade) draw(shapeMask, rimW + 2, rimShade, 0, maps.outlineShade, dens);
+    // With stitched art, a band of twill backing shows between merrow and art
+    const mw = maps.stitch ? rimW * 0.62 : rimW + 2;
+    draw(shapeMask, mw, rim, 0, maps.outline!, dens);
+    if (maps.outlineShade) draw(shapeMask, mw, rimShade, 0, maps.outlineShade, dens);
     else draw(artMask, Math.max(5, u * 6), edge, 977);
   }
 
-  // Fill stitches over the art
-  // (twill yarn goes into the height map below, so it is lit as round ridges)
+  // Twill backing (Blender yarn) shows wherever the merrow doesn't cover
   const yarn = !!maps.fillShade;
   const fillH = maps.fill ? tiledMap(maps.fill, w, h, yarn ? u * 115 : u * 150, yarn ? 90 : 0) : null;
+  // Fill stitches over the art (Blender: staggered short stitches)
+  const stH = maps.stitch ? tiledMap(maps.stitch, w, h, u * 60, -14) : null;
+  const onBacking = (j: number) => (stH ? !isArt(j) : isArt(j) || isRim(j)) && (isArt(j) || rim[j] < 0.08);
   if (fillH && maps.fillShade) {
-    // Blender yarn render, lit from above: its shading goes on as a Multiply
     const sh = tiledMap(maps.fillShade, w, h, u * 115, 90);
     const g = new Float32Array(w * h).fill(1);
-    for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = sh[j];
-    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.6 });
+    for (let j = 0; j < g.length; j++) if (shape[j] >= 0.5 && onBacking(j)) g[j] = sh[j];
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: stH ? 0.45 : 0.6 });
   } else if (fillH) {
-    // Soft groove shadow between the yarns
     const g = new Float32Array(w * h).fill(1);
     for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = 0.55 + 0.45 * Math.sqrt(fillH[j]);
     layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.35 });
@@ -190,14 +192,59 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     layers.push({ src: l.shadows, mode: "multiply", opacity: 0.5 }, { src: l.highlights, mode: "screen", opacity: 0.6 });
   }
 
+  // Stitched art: ragged stitch-end edge, thread shading, and a soft shadow
+  // on the backing because the stitches stand up off it
+  let artIn = (j: number) => isArt(j);
+  if (stH && maps.stitchShade) {
+    const sh = tiledMap(maps.stitchShade, w, h, u * 60, -14);
+    const edgeBlur = artAlpha(w, h, layout, art, Math.max(2, Math.round(u * 1.2)));
+    const cut = new Uint8Array(w * h);
+    const img0 = ctx.getImageData(0, 0, w, h);
+    const paper = [img0.data[0], img0.data[1], img0.data[2]];
+    // Paper colour: sample a border pixel
+    for (let j = 0; j < shape.length; j++) if (isRim(j) && shape[j] > 0.99) { paper[0] = img0.data[j * 4]; paper[1] = img0.data[j * 4 + 1]; paper[2] = img0.data[j * 4 + 2]; break; }
+    for (let j = 0; j < cut.length; j++) {
+      if (!isArt(j)) continue;
+      const a = edgeBlur[j] + (stH[j] - 0.5) * 0.55;
+      if (a < 0.62) {
+        cut[j] = 1;
+        img0.data[j * 4] = paper[0]; img0.data[j * 4 + 1] = paper[1]; img0.data[j * 4 + 2] = paper[2];
+      }
+    }
+    ctx.putImageData(img0, 0, 0);
+    artIn = (j: number) => isArt(j) && !cut[j];
+    const g = new Float32Array(w * h).fill(1);
+    const hi = new Float32Array(w * h);
+    for (let j = 0; j < g.length; j++) if (artIn(j)) {
+      g[j] = 0.5 + 0.5 * Math.min(1, sh[j] * 1.25);
+      hi[j] = Math.max(0, sh[j] - 0.72) * 2.2; // thread sheen on the stitch tops
+    }
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.75 }, { src: greyLayer(hi, w, h, 0, 1), mode: "screen", opacity: 0.45 });
+    // Soft shadow of the raised stitching, down and to the right
+    const c = canvasOf(w, h);
+    const sg = c.getContext("2d", { willReadFrequently: true })!;
+    sg.filter = `blur(${Math.round(u * 2.2)}px)`;
+    const am = new ImageData(w, h);
+    for (let j = 0; j < cut.length; j++) am.data[j * 4 + 3] = artIn(j) ? 255 : 0;
+    const tmp = canvasOf(w, h);
+    tmp.getContext("2d")!.putImageData(am, 0, 0);
+    sg.drawImage(tmp, u * 0.8, u * 1.4);
+    const sd = sg.getImageData(0, 0, w, h).data;
+    const shadow = new Float32Array(w * h).fill(1);
+    for (let j = 0; j < shadow.length; j++) if (shape[j] >= 0.5 && !artIn(j)) shadow[j] = 1 - (sd[j * 4 + 3] / 255) * 0.45;
+    layers.push({ src: greyLayer(shadow, w, h, 0, 1), mode: "multiply", opacity: 1 });
+  }
+
   const height = new Float32Array(w * h);
   const ao = new Float32Array(w * h).fill(1);
   for (let j = 0; j < height.length; j++) {
     if (shape[j] < 0.5) continue;
-    if (isRim(j)) {
+    if (!artIn(j)) {
       const s = maps.outline ? rim[j] : 0.6;
       height[j] = 0.35 + s * 0.9 + (fillH && s < 0.08 ? fillH[j] * 0.25 : 0);
       ao[j] = maps.outlineShade ? (s > 0.02 ? 0.2 + 0.85 * rimShade[j] : 1) : 0.8 + 0.2 * Math.min(1, s * 1.5);
+    } else if (stH) {
+      height[j] = 0.75 + artSoft[j] * 0.25 + stH[j] * 0.25;
     } else {
       const s = edge[j];
       height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8 + (fillH ? fillH[j] * 0.3 * (1 - Math.min(1, s * 2)) : 0);
