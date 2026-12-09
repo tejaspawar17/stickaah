@@ -103,17 +103,18 @@ function proceduralProps(
     case "matte":
       return { roughness: 0.9, normalMap: tiled(maps.grain, 3), normalScale: new THREE.Vector2(0.15, 0.15) };
     case "holo":
+      // Reference recipe: rainbow gradient on Multiply over the art, plus a
+      // prism facet pattern on Color Burn at 20%. Done in the shader so the
+      // rainbow shifts as the sticker tilts.
       return {
-        metalness: 0.45,
-        roughness: 0.12,
-        envMapIntensity: 2.2,
-        iridescence: 1,
-        iridescenceIOR: 1.9,
-        iridescenceThicknessRange: [100, 1100],
-        iridescenceThicknessMap: maps.swirl,
+        metalness: 0.25,
+        roughness: 0.16,
+        envMapIntensity: 1.6,
         clearcoat: 1,
-        clearcoatRoughness: 0.06,
-      };
+        clearcoatRoughness: 0.05,
+        onBeforeCompile: holoShader,
+        customProgramCacheKey: () => "holo-v1",
+      } as Partial<THREE.MeshPhysicalMaterialParameters>;
     case "glitter":
       return {
         metalness: 0.7,
@@ -156,4 +157,34 @@ function proceduralProps(
         normalScale: new THREE.Vector2(0.9, 0.9),
       };
   }
+}
+
+const HOLO_GLSL = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  vec3 V = normalize(vViewPosition);
+  float facing = dot(normal, V);
+  vec2 huv = vMapUv;
+  vec2 cuv = huv * 34.0;
+  vec2 cell = floor(cuv);
+  vec2 f = fract(cuv);
+  float tri = step(f.x, f.y);
+  float facet = fract(sin(dot(cell + tri * 7.13, vec2(12.9898, 78.233))) * 43758.5453);
+  float hue = fract(facing * 1.4 + huv.x * 0.9 + huv.y * 0.45 + facet * 0.08 + normal.x * 0.9 + normal.y * 0.6);
+  vec3 rainbow = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  rainbow = mix(vec3(1.0), rainbow, 0.75);
+  vec3 base = diffuseColor.rgb;
+  vec3 mult = base * rainbow;
+  vec3 burn = clamp(1.0 - (1.0 - mult) / (0.55 + 0.45 * facet), 0.0, 1.0);
+  vec3 holo = mix(mult, burn, 0.2);
+  // Foil shows most through white and pale ink, least through saturated ink
+  float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
+  float lum = dot(base, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(base, holo, mix(0.9, 0.3, sat) * (0.5 + 0.5 * lum));
+}
+`;
+
+/** Patches MeshPhysicalMaterial with the holo foil layer stack. */
+function holoShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", HOLO_GLSL);
 }

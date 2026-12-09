@@ -14,6 +14,7 @@ import {
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
+import { embroideryRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
 /**
@@ -44,7 +45,16 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         set?.displace ? loadImage(set.displace.src) : null,
       ]);
       if (cancelled) return;
-      drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
+      const layout = drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
+      if (finish === "paper" || finish === "stamp") {
+        const scan = await loadImage("/textures/paper_diff.jpg");
+        if (cancelled) return;
+        if (scan) paperRecipe(state.canvas, scan);
+      } else if (finish === "fabric" && art) {
+        const twill = await loadImage("/textures/fabric_diff.jpg");
+        if (cancelled) return;
+        embroideryRecipe(state.canvas, layout, art, twill);
+      }
       applyMockup(state.canvas, {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
         displace: displace && set?.displace ? { ...set.displace, img: displace } : undefined,

@@ -74,8 +74,8 @@ export function drawSticker(
   }
 
   if (art) {
-    drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
-    return { pad, scale };
+    const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
+    return { pad, scale, artRect };
   }
 
   // Die-cut white border
@@ -250,4 +250,7 @@ function drawDieCut(
   }
   ctx.drawImage(sil, x, y, w, h);
   ctx.drawImage(art, x, y, w, h);
+  return { x, y, w, h };
 }
+
+export type StickerLayout = ReturnType<typeof drawSticker>;
