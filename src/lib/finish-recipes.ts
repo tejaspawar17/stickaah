@@ -100,36 +100,6 @@ export function paperRecipe(
 }
 
 /**
- * Reduces the art to a few thread colours, like an embroidery machine would.
- * With `stitch`, each thread also gets the light and dark bands of satin
- * stitches running at one angle.
- */
-function posterize(c: HTMLCanvasElement, levels = 5, stitch?: { angle: number; period: number }) {
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const step = 255 / (levels - 1);
-  const rad = ((stitch?.angle ?? 0) * Math.PI) / 180;
-  const ca = Math.cos(rad), sa = Math.sin(rad);
-  for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < c.width; x++) {
-      const i = (y * c.width + x) * 4;
-      let k = 1;
-      if (stitch) {
-        // Position across the stitch, 0..1; a rounded thread profile
-        const t = (((x * ca + y * sa) / stitch.period) % 1 + 1) % 1;
-        k = 0.72 + 0.42 * Math.sin(t * Math.PI);
-      }
-      for (let ch = 0; ch < 3; ch++) {
-        const v = Math.round(img.data[i + ch] / step) * step;
-        img.data[i + ch] = Math.min(255, v * k);
-      }
-      img.data[i + 3] = img.data[i + 3] > 128 ? 255 : 0;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-/**
  * Embroidered patch. Layers, bottom to top: twill backing in the border,
  * the art reduced to thread colours and filled with satin stitches, a raised
  * shadow where the stitching sits on the backing, and a twisted merrow edge
@@ -163,9 +133,9 @@ export function embroideryRecipe(
   }
   ctx.restore();
 
-  // 2. Art as thread: posterised into thread colours, with satin stitch shading
+  // 2. Art as thread. Like the Stitches Embroidery mockup, colours stay as
+  // they are and the knit relief (step 4) gives them the stitched look.
   const base = artLayer(canvas, layout, art);
-  posterize(base, 5, { angle: -38, period: Math.max(3, u * 2.2) });
 
   // Outline stitch: a dark running stitch where the art meets the backing
   const outline = copyOf(base);
@@ -207,8 +177,60 @@ export function embroideryRecipe(
   ctx.shadowBlur = u * 2;
   ctx.drawImage(band, 0, 0);
   ctx.restore();
-
   clipTo(ctx, shape);
+
+  // 4. Knit stitches over the whole patch, as the mockup stacks them:
+  //    stitch shadows Multiply 60%, stitch highlights Screen 45%,
+  //    thread noise Overlay 35% (the mockup's Noise layer).
+  const p = Math.max(8, Math.round(w / 120));
+  const height = knitHeight(w, h, p);
+  const { highlights, shadows } = relief(height, w, h, { strength: 4.5, angle: 110 });
+  const noise = new ImageData(w, h);
+  for (let i = 0; i < noise.data.length; i += 4) {
+    const v = 128 + (Math.random() - 0.5) * 120;
+    noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = v;
+    noise.data[i + 3] = 255;
+  }
+  const img = ctx.getImageData(0, 0, w, h);
+  composite(img, [
+    { src: shadows, mode: "multiply", opacity: 0.6 },
+    { src: highlights, mode: "screen", opacity: 0.45 },
+    { src: noise, mode: "overlay", opacity: 0.35 },
+  ]);
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Height map of knitted stitches: columns of "V"s, each V two slanted
+ * rounded loops, like the stitched mockup's fabric.
+ */
+function hash(a: number, b: number) {
+  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function knitHeight(w: number, h: number, p: number) {
+  const out = new Float32Array(w * h);
+  const rowH = p * 1.25;
+  const c = Math.cos(0.55), sn = Math.sin(0.55);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const col = Math.floor(x / p), row = Math.floor(y / rowH);
+      // Each loop is a little different: size and a small shift
+      const r1 = hash(col, row), r2 = hash(row + 7, col + 3);
+      const u = (x % p) / p - 0.5 + (r1 - 0.5) * 0.08;
+      const v = (y % rowH) / rowH - 0.5 + (r2 - 0.5) * 0.1;
+      // Left loop leans one way, right loop the other
+      const side = u < 0 ? -1 : 1;
+      const lx = u - side * 0.25;
+      const rx = lx * c - v * sn * side;
+      const ry = lx * sn * side + v * c;
+      const d = (rx * rx) / 0.04 + (ry * ry) / 0.2;
+      const bump = Math.max(0, 1 - d);
+      out[y * w + x] = bump * bump * (0.65 + 0.35 * r1) + r2 * 0.05;
+    }
+  }
+  return out;
 }
 
 /**
@@ -304,7 +326,8 @@ export function crumpledRecipe(
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const k = w / creases.width;
+  // Bigger, softer folds, like the vinyl sticker mockup
+  const k = (w / creases.width) * 1.6;
   const height = tiledHeight(creases, w, h, k);
   const { highlights, shadows } = relief(height, w, h, { strength: 10 });
   const layers: Layer[] = [
@@ -332,6 +355,13 @@ export function crumpledRecipe(
     }
     layers.push({ src: img, mode: "soft-light", opacity: opts.softLight ?? 0.5 });
   }
+  // The mockup's Noise layer: fine print grain, Soft Light 30%
+  const noise = new ImageData(w, h);
+  for (let i = 0; i < noise.data.length; i += 4) {
+    noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = 128 + (Math.random() - 0.5) * 140;
+    noise.data[i + 3] = 255;
+  }
+  layers.push({ src: noise, mode: "soft-light", opacity: 0.3 });
   const base = ctx.getImageData(0, 0, w, h);
   composite(base, layers);
   ctx.putImageData(base, 0, 0);

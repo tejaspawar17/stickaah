@@ -29,7 +29,7 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
   },
   crumpled: {
     displace: { src: "/textures/crumpled_disp.jpg", strength: 7, tile: 1 },
-    normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 1.4 },
+    normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 0.9 },
     roughness: { src: "/textures/crumpled_rough.jpg", tile: 1 },
   },
   matte: {
