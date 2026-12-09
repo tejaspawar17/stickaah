@@ -12,8 +12,11 @@ import { cn } from "@/lib/utils";
 export function Slider({
   className,
   formatValue,
+  size = "md",
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> & {
+  /** sm: dense inspector rows (thin track, small thumb) */
+  size?: "sm" | "md";
   /** Text for the value bubble. Leave out to hide the bubble. */
   formatValue?: (v: number) => string;
 }) {
@@ -22,6 +25,7 @@ export function Slider({
     <SliderPrimitive.Root
       data-slot="slider"
       className={cn(
+        size === "sm" && "[--slider-track-height:4px] [--slider-thumb-size:14px]",
         "group/slider relative flex h-6 w-full touch-none items-center select-none data-[disabled]:opacity-40",
         // Radix positions the thumb wrapper and the fill with left/right: ease those
         "[&>span:not(:first-child)]:transition-[left] [&>span:not(:first-child)]:duration-150 [&>span:not(:first-child)]:ease-[var(--ease-standard)]",
@@ -29,7 +33,7 @@ export function Slider({
       )}
       {...props}
     >
-      <SliderPrimitive.Track className="relative h-[var(--slider-track-height)] w-full grow overflow-hidden rounded-full bg-white/[0.08]">
+      <SliderPrimitive.Track className="relative h-[var(--slider-track-height)] w-full grow overflow-hidden rounded-full bg-[var(--gray-80)]">
         <SliderPrimitive.Range className="absolute h-full rounded-full bg-accent transition-[left,right] duration-150 ease-[var(--ease-standard)]" />
       </SliderPrimitive.Track>
       {values.map((v, i) => (

@@ -11,12 +11,12 @@ import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 export const FINISHES = [
   "glossy",
   "matte",
+  "stamp",
   "holo",
-  "glitter",
   "chrome",
+  "glitter",
   "paper",
   "crumpled",
-  "stamp",
   "fabric",
 ] as const;
 export type Finish = (typeof FINISHES)[number];

@@ -26,8 +26,8 @@ export function IconButton({
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          "grid size-9 cursor-pointer place-items-center rounded-[var(--radius-md)] text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none hover:bg-white/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.92] [&_svg]:size-[18px]",
-          active && "bg-white/[0.11] text-foreground",
+          "grid size-9 cursor-pointer place-items-center rounded-[var(--radius-md)] text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.92] [&_svg]:size-[18px]",
+          active && "bg-[var(--gray-80)] text-foreground",
           className,
         )}
         {...props}

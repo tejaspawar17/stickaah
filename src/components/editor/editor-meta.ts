@@ -38,3 +38,10 @@ export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> =
   "traffic-cone": { label: "Traffic cone", emoji: "🚧" },
   "floppy-disk": { label: "Floppy disk", emoji: "💾" },
 };
+
+/** Finish families for the inspector. Each gets a supporting accent. */
+export const FINISH_FAMILIES: { label: string; accent: string; finishes: Finish[] }[] = [
+  { label: "Print", accent: "--accent-blue", finishes: ["glossy", "matte", "stamp"] },
+  { label: "Foil and shine", accent: "--accent-magenta", finishes: ["holo", "chrome", "glitter"] },
+  { label: "Texture", accent: "--accent-orange", finishes: ["paper", "crumpled", "fabric"] },
+];

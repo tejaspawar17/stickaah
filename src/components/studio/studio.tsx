@@ -9,7 +9,9 @@ import { useSpring } from "@/lib/design-tokens";
 import { FINISH_LABEL, OBJECT_META } from "@/components/editor/editor-meta";
 import { ArtworkView } from "./artwork-view";
 import { DropZone, useArtPicker } from "./add-art";
-import { FinishStrip } from "./finish-strip";
+import { InspectorPanel, InspectorSheet } from "./inspector";
+import { SaveDialog } from "./save-dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { FloatingWindow } from "./floating-window";
 import { TopBar } from "./top-bar";
 
@@ -34,7 +36,6 @@ function useShortcuts(openPicker: () => void, openSave: () => void) {
       else if (e.key === "a") s.toggleArtwork();
       else if (e.key === "u") openPicker();
       else if (e.key === "s") openSave();
-      else if (e.key === "c") document.querySelector<HTMLElement>('[data-shortcut="c"]')?.click();
       else return;
       e.preventDefault();
     };
@@ -71,7 +72,7 @@ function Toast({ message, onDone }: { message: string | null; onDone: () => void
 }
 
 export function Studio() {
-  const { view, finish, borderMm, object, showArtwork, artName, artSrc, resetArt } = useEditor();
+  const { view, finish, borderMm, object, showArtwork } = useEditor();
   const [toast, setToast] = React.useState<string | null>(null);
   const clearToast = React.useCallback(() => setToast(null), []);
   const [saveOpen, setSaveOpen] = React.useState(false);
@@ -88,69 +89,77 @@ export function Studio() {
   return (
     <MotionConfig reducedMotion="user">
     <TooltipProvider>
-      <div className="dot-grid relative h-dvh overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgb(255_255_255/0.06),transparent_60%)]" />
+      <div className="flex h-dvh flex-col overflow-hidden bg-surface-canvas">
         {picker.input}
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={smooth} className="relative z-20 shrink-0">
+          <TopBar onSave={openSave} />
+        </motion.div>
 
-        {/* The sticker is the screen */}
-        <main className="absolute inset-0 pt-[112px] pb-[84px] md:pt-[76px] lg:pt-[88px] lg:pb-[96px]">
-          <h1 className="sr-only">Stickaah sticker editor</h1>
+        <div className="relative flex min-h-0 flex-1">
+          {/* Canvas */}
+          <div className="dot-grid relative min-w-0 flex-1">
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgb(255_255_255/0.05),transparent_60%)]" />
+            <main className="absolute inset-0 pb-[188px] lg:pb-10">
+              <h1 className="sr-only">Stickaah sticker editor</h1>
+              <motion.div
+                key={view}
+                className="h-full"
+                initial={{ opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={smooth}
+              >
+                <StickerScene />
+              </motion.div>
+            </main>
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-[196px] z-10 flex justify-center lg:bottom-4">
+              <span className="rounded-full bg-[var(--gray-90)]/80 px-2.5 py-1 text-caption text-muted backdrop-blur">{caption}</span>
+            </div>
+
+            {/* Optional flat artwork, floating like an Endless Tools window */}
+            <AnimatePresence>
+              {showArtwork && (
+                <motion.div
+                  key="artwork"
+                  initial={{ opacity: 0, x: -24, scale: 0.97 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: -24, scale: 0.97 }}
+                  transition={smooth}
+                  className="absolute top-2 bottom-2 left-2 z-10 hidden w-[min(340px,28vw)] lg:flex"
+                >
+                  <FloatingWindow title="Flat artwork" className="w-full">
+                    <div className="canvas-grid absolute inset-0" />
+                    <ArtworkView />
+                  </FloatingWindow>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Phones and tablets: settings as a bottom sheet */}
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...smooth, delay: 0.1 }}
+              className="absolute inset-x-2 bottom-2 z-20 lg:hidden"
+            >
+              <InspectorSheet onAddArt={picker.open} />
+            </motion.div>
+          </div>
+
+          {/* Desktop: every sticker control in one docked panel */}
           <motion.div
-            key={view}
-            className="h-full"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={smooth}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ ...smooth, delay: 0.1 }}
+            className="hidden shrink-0 p-2 pl-0 lg:block"
           >
-            <StickerScene />
+            <InspectorPanel onAddArt={picker.open} onSave={openSave} />
           </motion.div>
-        </main>
-
-        {/* Caption and the current art */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-[76px] z-10 flex flex-col items-center gap-1 lg:bottom-[92px]">
-          <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-caption text-muted backdrop-blur">{caption}</span>
-          {artSrc.startsWith("blob:") && (
-            <button type="button" onClick={resetArt} className="pointer-events-auto text-caption text-subtle underline-offset-2 hover:text-foreground hover:underline">
-              {artName} · back to the sample
-            </button>
-          )}
         </div>
 
-        {/* Optional flat artwork for desktop power users */}
-        <AnimatePresence>
-          {showArtwork && (
-            <motion.div
-              key="artwork"
-              initial={{ opacity: 0, x: -24, scale: 0.97 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -24, scale: 0.97 }}
-              transition={smooth}
-              className="absolute top-[88px] bottom-[96px] left-5 z-10 hidden w-[min(380px,30vw)] lg:flex"
-            >
-              <FloatingWindow title="Flat artwork" className="w-full">
-                <div className="canvas-grid absolute inset-0" />
-                <ArtworkView />
-              </FloatingWindow>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <motion.div
-          className="pointer-events-none absolute inset-x-0 top-0 z-20"
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...smooth, delay: 0.05 }}
-        >
-          <TopBar onAddArt={picker.open} saveOpen={saveOpen} setSaveOpen={setSaveOpen} />
-        </motion.div>
-        <motion.div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...smooth, delay: 0.15 }}
-        >
-          <FinishStrip />
-        </motion.div>
+        <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+          <SaveDialog />
+        </Dialog>
         <DropZone onError={setToast} />
         <Toast message={toast} onDone={clearToast} />
       </div>

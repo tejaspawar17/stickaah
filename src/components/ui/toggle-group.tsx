@@ -24,7 +24,7 @@ export function ToggleGroup({
       <ToggleGroupPrimitive.Root
         data-slot="toggle-group"
         className={cn(
-          "inline-flex gap-0.5 rounded-[var(--radius-md)] bg-white/[0.06] p-0.5 shadow-[inset_0_0_0_1px_var(--border-hairline)]",
+          "inline-flex gap-0.5 rounded-[var(--radius-md)] bg-surface-field p-0.5 shadow-[inset_0_0_0_1px_var(--border-hairline)]",
           className,
         )}
         {...props}
@@ -56,7 +56,7 @@ export function ToggleGroupItem({
         <motion.span
           layoutId={ctx.pillId}
           transition={spring}
-          className="absolute inset-0 rounded-[inherit] bg-surface-raised shadow-[0_1px_2px_rgb(0_0_0/0.4),inset_0_0_0_0.5px_rgb(255_255_255/0.12)]"
+          className="absolute inset-0 rounded-[inherit] bg-[var(--gray-80)] shadow-[0_1px_2px_rgb(0_0_0/0.4),inset_0_0_0_0.5px_rgb(255_255_255/0.12)]"
         />
       )}
       <span className="relative z-10 inline-flex items-center gap-1.5">{children}</span>

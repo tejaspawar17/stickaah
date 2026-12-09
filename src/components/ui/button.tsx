@@ -15,9 +15,9 @@ const buttonVariants = cva(
         primary:
           "bg-accent text-accent-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.4)] hover:brightness-105",
         secondary:
-          "bg-white/[0.07] text-foreground shadow-[inset_0_0_0_1px_var(--border-hairline)] hover:bg-white/[0.11]",
-        ghost: "text-muted hover:bg-white/[0.06] hover:text-foreground",
-        outline: "text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-white/[0.05]",
+          "bg-surface-field text-foreground shadow-[inset_0_0_0_1px_var(--border-hairline)] hover:bg-surface-field-hover",
+        ghost: "text-muted hover:bg-surface-field-hover hover:text-foreground",
+        outline: "text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-surface-field",
         danger: "bg-danger/15 text-danger hover:bg-danger/25",
       },
       size: {
@@ -26,6 +26,9 @@ const buttonVariants = cva(
         lg: "h-12 rounded-[var(--radius-md)] px-5 text-headline [&_svg]:size-5",
         icon: "size-10 rounded-[var(--radius-md)] [&_svg]:size-[18px]",
         "icon-sm": "size-8 rounded-[var(--radius-sm)] [&_svg]:size-4",
+        /* Dense inspector rows, Figma-sized */
+        xs: "h-7 rounded-[var(--radius-sm)] px-2.5 text-caption [&_svg]:size-3.5",
+        "icon-xs": "size-7 rounded-[var(--radius-sm)] [&_svg]:size-3.5",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },

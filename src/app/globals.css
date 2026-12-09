@@ -12,18 +12,37 @@
    * Level 1: primitives. Raw values, named by what they are.
    * Never used directly in components: go through level 2.
    * ========================================================== */
-  --gray-50: #f4f3ef;
-  --gray-300: #9a9994;
-  --gray-500: #64635f;
-  --gray-650: #3a3a40;
-  --gray-700: #2a2a2e;
-  --gray-800: #1c1c1f;
-  --gray-850: #141416;
-  --gray-900: #0b0b0c;
-  --gray-950: #08080a;
+  /* Grey scale: IBM Carbon (gray 10 to 100, plus its hover steps) */
+  --gray-10: #f4f4f4;
+  --gray-20: #e0e0e0;
+  --gray-30: #c6c6c6;
+  --gray-40: #a8a8a8;
+  --gray-50: #8d8d8d;
+  --gray-60: #6f6f6f;
+  --gray-70: #525252;
+  --gray-80: #393939;
+  --gray-80-hover: #474747;
+  --gray-90: #262626;
+  --gray-90-hover: #333333;
+  --gray-100: #161616;
+  --gray-100-hover: #292929;
+  --gray-black: #0d0d0d;
+
+  /* Accent family: Carbon's 40 steps, tuned for a dark theme.
+     Lime stays the action colour; the others label and categorise. */
   --lime-400: #d4ff3a;
-  --red-500: #ff4b33;
-  --green-500: #3ddc84;
+  --orange-40: #ff832b;
+  --yellow-30: #f1c21b;
+  --magenta-40: #ff7eb6;
+  --purple-40: #be95ff;
+  --blue-40: #78a9ff;
+  --cyan-40: #33b1ff;
+  --teal-30: #3ddbd9;
+  --green-40: #42be65;
+  --red-50: #fa4d56;
+  --red-500: var(--red-50);
+  --green-500: var(--green-40);
+  --brand-orange: #ffb03f;
 
   /* Sticker inks: artwork and illustrations only, never controls */
   --ink-lemon: #ffd23f;
@@ -76,29 +95,44 @@
   /* ============================================================
    * Level 2: semantic. What a value means. Components use these.
    * ========================================================== */
-  --surface-canvas: var(--gray-950);
-  --surface-base: var(--gray-900);
-  --surface-panel: var(--gray-850);
-  --surface-raised: var(--gray-800);
-  --surface-hover: #232327;
+  --surface-canvas: var(--gray-black);
+  --surface-base: var(--gray-100);
+  --surface-panel: var(--gray-100);
+  --surface-raised: var(--gray-90);
+  --surface-hover: var(--gray-90-hover);
+  --surface-field: var(--gray-90);
+  --surface-field-hover: var(--gray-90-hover);
 
   /* Glass: three thicknesses, all driven by the knobs above */
-  --glass-subtle-bg: rgb(28 28 31 / calc(var(--glass-tint) * 0.75));
-  --glass-regular-bg: rgb(22 22 25 / var(--glass-tint));
-  --glass-thick-bg: rgb(18 18 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
+  --glass-subtle-bg: rgb(38 38 38 / calc(var(--glass-tint) * 0.75));
+  --glass-regular-bg: rgb(22 22 22 / var(--glass-tint));
+  --glass-thick-bg: rgb(22 22 22 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
   --glass-border-color: rgb(255 255 255 / var(--glass-border));
   --glass-highlight-color: rgb(255 255 255 / var(--glass-highlight));
 
   --border-hairline: rgb(255 255 255 / 0.08);
-  --border-strong: var(--gray-650);
+  --border-strong: var(--gray-70);
+  --border-subtle: var(--gray-80);
 
-  --text-primary: var(--gray-50);
-  --text-secondary: var(--gray-300);
-  --text-tertiary: var(--gray-500);
+  --text-primary: var(--gray-10);
+  --text-secondary: var(--gray-30);
+  --text-tertiary: var(--gray-50);
 
   /* The single accent: primary action, current state, focus, success moments */
   --accent-active: var(--lime-400);
-  --accent-on: var(--gray-900);
+  --accent-on: var(--gray-100);
+
+  /* Supporting accents: tags, categories, canvas selection, illustrations.
+     Never for the primary action. */
+  --accent-orange: var(--orange-40);
+  --accent-yellow: var(--yellow-30);
+  --accent-magenta: var(--magenta-40);
+  --accent-purple: var(--purple-40);
+  --accent-blue: var(--blue-40);
+  --accent-cyan: var(--cyan-40);
+  --accent-teal: var(--teal-30);
+  --accent-green: var(--green-40);
+  --selection: var(--blue-40);
   --focus-ring: var(--lime-400);
 
   --status-danger: var(--red-500);
@@ -139,7 +173,7 @@
   --background: var(--surface-base);
   --surface: var(--surface-panel);
   --surface-sunken: var(--surface-canvas);
-  --border: var(--gray-700);
+  --border: var(--gray-80);
   --foreground: var(--text-primary);
   --muted: var(--text-secondary);
   --subtle: var(--text-tertiary);
@@ -185,6 +219,18 @@
   --color-sticker-lime: var(--sticker-lime);
   --color-sticker-paper: var(--sticker-paper);
   --color-danger: var(--danger);
+  --color-surface-field: var(--surface-field);
+  --color-surface-field-hover: var(--surface-field-hover);
+  --color-border-subtle: var(--border-subtle);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-yellow: var(--accent-yellow);
+  --color-accent-magenta: var(--accent-magenta);
+  --color-accent-purple: var(--accent-purple);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-green: var(--accent-green);
+  --color-selection: var(--selection);
   --color-success: var(--success);
 
   --radius-sm: var(--radius-sm);
