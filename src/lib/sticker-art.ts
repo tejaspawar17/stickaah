@@ -239,15 +239,47 @@ function drawDieCut(
   s.fillStyle = paper;
   s.fillRect(0, 0, sil.width, sil.height);
 
-  const rings = [1, 0.7, 0.4];
+  // Smooth die-cut: grow the silhouette a little past the border, blur it,
+  // then cut at half strength. Like a cutting plotter's path, this rounds
+  // off jagged edges, fills small notches and drops stray specks.
+  const W = Math.ceil((STICKER_W + 80) * scale), H = Math.ceil((STICKER_H + 80) * scale);
+  const m = document.createElement("canvas");
+  m.width = W;
+  m.height = H;
+  const mc = m.getContext("2d", { willReadFrequently: true })!;
+  const ox = (x + 40) * scale, oy = (y + 40) * scale;
+  const grow = border * 1.25 * scale;
   const steps = 48;
-  for (const f of rings) {
-    const r = border * f;
+  for (const f of [1, 0.66, 0.33]) {
     for (let i = 0; i < steps; i++) {
       const a = (i / steps) * Math.PI * 2;
-      ctx.drawImage(sil, x + Math.cos(a) * r, y + Math.sin(a) * r, w, h);
+      mc.drawImage(sil, ox + Math.cos(a) * grow * f, oy + Math.sin(a) * grow * f);
     }
   }
+  mc.drawImage(sil, ox, oy);
+  const blurred = document.createElement("canvas");
+  blurred.width = W;
+  blurred.height = H;
+  const bc = blurred.getContext("2d", { willReadFrequently: true })!;
+  bc.filter = `blur(${Math.max(2, border * 0.45 * scale)}px)`;
+  bc.drawImage(m, 0, 0);
+  const img = bc.getImageData(0, 0, W, H);
+  const d = img.data;
+  for (let i = 3; i < d.length; i += 4) {
+    // Cut at ~55% so the border ends up close to the chosen width
+    const t = Math.min(1, Math.max(0, (d[i] / 255 - 0.5) / 0.1));
+    d[i] = t * 255;
+    d[i - 3] = d[i - 2] = d[i - 1] = 255;
+  }
+  bc.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // tint the mask to paper colour and lay it down
+  bc.globalCompositeOperation = "source-in";
+  bc.fillStyle = paper;
+  bc.fillRect(0, 0, W, H);
+  ctx.drawImage(blurred, 0, 0);
+  ctx.restore();
   ctx.drawImage(sil, x, y, w, h);
   ctx.drawImage(art, x, y, w, h);
   return { x, y, w, h };
