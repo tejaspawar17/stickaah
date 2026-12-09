@@ -66,7 +66,7 @@ export function Dock({ open, onToggle }: { open: Set<ToolId>; onToggle: (id: Too
                 {active && !isExport && (
                   <motion.span layoutId={`dock-${t.id}`} transition={snappy} className="absolute inset-0 rounded-[inherit] bg-[var(--surface-selected)] shadow-[inset_0_0_0_1px_var(--border-hairline)]" />
                 )}
-                {isExport && <span className="absolute inset-0 rounded-[inherit] bg-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]" />}
+                {isExport && <span className="absolute inset-0 rounded-[inherit] bg-accent" />}
                 <t.icon className="relative" weight={active && !isExport ? "regular" : undefined} />
                 <span className="relative hidden leading-none sm:block">{t.label}</span>
                 {/* key hint for the first five tools on desktop */}

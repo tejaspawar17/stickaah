@@ -40,7 +40,7 @@ export function Slider({
         <SliderPrimitive.Thumb
           key={i}
           aria-label={props["aria-label"]}
-          className="peer relative block size-[var(--slider-thumb-size)] cursor-grab rounded-full bg-foreground shadow-[0_1px_3px_rgb(0_0_0/0.5),0_0_0_0.5px_rgb(0_0_0/0.2)] transition-transform duration-300 ease-[var(--ease-standard)] outline-none hover:scale-110 focus-visible:ring-4 focus-visible:ring-accent/40 active:scale-125 active:cursor-grabbing"
+          className="peer relative block size-[var(--slider-thumb-size)] cursor-grab rounded-full bg-foreground transition-transform duration-300 ease-[var(--ease-standard)] outline-none hover:scale-110 focus-visible:ring-4 focus-visible:ring-accent/40 active:scale-125 active:cursor-grabbing"
         >
           {formatValue ? (
             <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 translate-y-1 scale-90 rounded-[var(--radius-sm)] bg-foreground px-1.5 py-0.5 font-mono text-caption whitespace-nowrap text-background opacity-0 transition-[opacity,transform] duration-150 group-active/slider:translate-y-0 group-active/slider:scale-100 group-active/slider:opacity-100 group-has-[:focus-visible]/slider:translate-y-0 group-has-[:focus-visible]/slider:scale-100 group-has-[:focus-visible]/slider:opacity-100">

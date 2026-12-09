@@ -26,7 +26,7 @@ export function ArtworkView() {
     <div className="flex h-full w-full items-center justify-center p-6">
       <canvas
         ref={ref}
-        className="max-h-full max-w-full object-contain drop-shadow-[0_0_0.5px_rgba(255,255,255,0.9)] [filter:drop-shadow(0_0_1px_#d4ff3a)_drop-shadow(0_12px_24px_rgb(0_0_0/0.6))]"
+        className="max-h-full max-w-full object-contain"
         role="img"
         aria-label="Flat sticker artwork with its die-cut outline"
       />
