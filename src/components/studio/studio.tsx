@@ -18,7 +18,7 @@ const StickerScene = dynamic(() => import("@/components/three/sticker-scene"), {
   loading: () => <div className="grid h-full place-items-center text-footnote text-subtle">Loading 3D…</div>,
 });
 
-/** Keyboard: 1–6 finishes, ←/→ step through them, U/F/C/O/S toggle tool windows, V the view, A the artwork. */
+/** Keyboard: 1–7 finishes, ←/→ step through them, U/F/C/O/S toggle tool windows, V the view, A the artwork. */
 function useShortcuts(toggle: (id: ToolId) => void) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -28,7 +28,7 @@ function useShortcuts(toggle: (id: ToolId) => void) {
       const s = useEditor.getState();
       const i = FINISHES.indexOf(s.finish);
       const tool = TOOLS.find((x) => x.key.toLowerCase() === e.key);
-      if (/^[1-6]$/.test(e.key)) s.setFinish(FINISHES[Number(e.key) - 1]);
+      if (/^[1-7]$/.test(e.key)) s.setFinish(FINISHES[Number(e.key) - 1]);
       else if (e.key === "ArrowRight" && !t.closest("[role=radiogroup]")) s.setFinish(FINISHES[(i + 1) % FINISHES.length]);
       else if (e.key === "ArrowLeft" && !t.closest("[role=radiogroup]")) s.setFinish(FINISHES[(i - 1 + FINISHES.length) % FINISHES.length]);
       else if (e.key === "v") s.setView(s.view === "object" ? "sticker" : "object");

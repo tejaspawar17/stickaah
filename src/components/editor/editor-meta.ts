@@ -13,7 +13,8 @@ export const FINISH_LABEL: Record<Finish, string> = {
   paper: "Vintage paper",
   crumpled: "Crumpled",
   stamp: "Stamp",
-  fabric: "Fabric patch",
+  fabric: "Embroidery",
+  stitch: "Stitches",
 };
 
 export const FINISH_SWATCH: Record<Finish, string> = {
@@ -30,6 +31,8 @@ export const FINISH_SWATCH: Record<Finish, string> = {
     "radial-gradient(circle at 50% 0, transparent 3px, #d4ff3a 3.5px) 0 0 / 8px 100%",
   fabric:
     "repeating-linear-gradient(45deg, #2f5bff 0 2px, #4b72ff 2px 4px)",
+  stitch:
+    "repeating-linear-gradient(90deg, #8a5cff 0 3px, #a98bff 3px 6px), #8a5cff",
 };
 
 export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> = {

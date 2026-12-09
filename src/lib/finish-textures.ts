@@ -21,6 +21,10 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
     normal: { src: "/textures/fabric_nor.jpg", tile: 1.5, scale: 2 },
     roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },
   },
+  stitch: {
+    normal: { src: "/textures/fabric_nor.jpg", tile: 1.5, scale: 2 },
+    roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },
+  },
   paper: {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.6 },
   },

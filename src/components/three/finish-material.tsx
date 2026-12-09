@@ -147,6 +147,7 @@ function proceduralProps(
         normalScale: new THREE.Vector2(0.25, 0.25),
       };
     case "fabric":
+    case "stitch":
       return {
         roughness: 1,
         sheen: 1,

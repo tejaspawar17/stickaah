@@ -51,8 +51,8 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         const scan = await loadImage("/textures/paper_diff.jpg");
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);
-      } else if (finish === "fabric" && art) {
-        embroideryRecipe(state.canvas, layout, art);
+      } else if ((finish === "fabric" || finish === "stitch") && art) {
+        embroideryRecipe(state.canvas, layout, art, finish === "stitch" ? "woven" : "patch");
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {

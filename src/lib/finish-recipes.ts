@@ -78,6 +78,7 @@ export function embroideryRecipe(
   canvas: HTMLCanvasElement,
   layout: Layout,
   art: HTMLImageElement,
+  style: "patch" | "woven" = "patch",
 ) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -117,12 +118,13 @@ export function embroideryRecipe(
   ]);
   ctx.putImageData(img0, 0, 0);
 
-  // 4. Knit stitches over the whole patch, as the mockup stacks them:
-  //    stitch shadows Multiply 60%, stitch highlights Screen 45%,
-  //    thread noise Overlay 35% (the mockup's Noise layer).
-  const p = Math.max(8, Math.round(w / 120));
-  const height = knitHeight(w, h, p);
-  const { highlights, shadows } = relief(height, w, h, { strength: 4.5, angle: 110 });
+  // 3. The thread itself, over the whole patch:
+  //    woven = knit stitches, as in the Stitches Embroidery mockup;
+  //    patch = fine diagonal satin threads, as in the embroidered patch mockup.
+  //    Shadows Multiply 60%, highlights Screen 45%, noise Overlay 35%.
+  const woven = style === "woven";
+  const height = woven ? knitHeight(w, h, Math.max(8, Math.round(w / 120))) : satinHeight(w, h, Math.max(2, u * 0.9));
+  const { highlights, shadows } = relief(height, w, h, { strength: woven ? 4.5 : 2.6, angle: 110 });
   const noise = new ImageData(w, h);
   for (let i = 0; i < noise.data.length; i += 4) {
     const v = 128 + (Math.random() - 0.5) * 120;
@@ -145,6 +147,23 @@ export function embroideryRecipe(
 function hash(a: number, b: number) {
   const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return n - Math.floor(n);
+}
+
+/** Height map of satin stitches: long thin threads running at about 40°. */
+function satinHeight(w: number, h: number, t: number) {
+  const out = new Float32Array(w * h);
+  const c = Math.cos(0.7), sn = Math.sin(0.7);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const across = (x * c + y * sn) / t; // position across the threads
+      const along = (-x * sn + y * c) / (t * 9); // along them, for breaks
+      const k = Math.floor(across);
+      const f = across - k;
+      const lift = 0.6 + 0.4 * hash(k, Math.floor(along + hash(k, 1) * 3));
+      out[y * w + x] = Math.sin(f * Math.PI) * lift;
+    }
+  }
+  return out;
 }
 
 function knitHeight(w: number, h: number, p: number) {
