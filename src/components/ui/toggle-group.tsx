@@ -56,7 +56,7 @@ export function ToggleGroupItem({
         <motion.span
           layoutId={ctx.pillId}
           transition={spring}
-          className="absolute inset-0 rounded-[inherit] bg-[var(--gray-80)] shadow-[0_1px_2px_rgb(0_0_0/0.4),inset_0_0_0_0.5px_rgb(255_255_255/0.12)]"
+          className="absolute inset-0 rounded-[inherit] bg-surface-raised shadow-[0_1px_2px_rgb(0_0_0/0.4),inset_0_0_0_0.5px_rgb(255_255_255/0.12)]"
         />
       )}
       <span className="relative z-10 inline-flex items-center gap-1.5">{children}</span>

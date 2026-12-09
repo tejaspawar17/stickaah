@@ -16,7 +16,7 @@ import {
 
 export const metadata: Metadata = { title: "Style guide · Stickaah" };
 
-const GREYS = ["10", "20", "30", "40", "50", "60", "70", "80", "90", "100"].map((n) => [`gray ${n}`, `--gray-${n}`]);
+const GREYS = ["50", "300", "500", "650", "700", "800", "850", "900", "950"].map((n) => [`gray ${n}`, `--gray-${n}`]);
 const ACCENTS = [
   ["lime (action)", "--accent-active"],
   ["orange", "--accent-orange"],
@@ -93,13 +93,13 @@ export default function StyleGuide() {
         <p className="max-w-2xl text-muted">
           A quiet, near-black workspace so the stickers are the loudest thing on screen.
           Colours come from the mood board: saturated print inks, white die-cut borders
-          an IBM Carbon grey scale, lime for actions and a family of supporting accents. Every token lives in <code className="font-mono text-foreground">src/app/globals.css</code>.
+          warm-neutral greys, lime for actions and a family of supporting accents. Every token lives in <code className="font-mono text-foreground">src/app/globals.css</code>.
         </p>
       </header>
 
       <section className="flex flex-col gap-8">
         <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Colour</h2>
-        <Swatches title="Grey scale (IBM Carbon)" items={GREYS} />
+        <Swatches title="Grey scale" items={GREYS} />
         <Swatches title="Accents" items={ACCENTS} />
         <Swatches title="Surfaces" items={SURFACES} />
         <Swatches title="Text and accent" items={TEXT} />

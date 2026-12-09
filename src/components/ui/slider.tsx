@@ -33,7 +33,7 @@ export function Slider({
       )}
       {...props}
     >
-      <SliderPrimitive.Track className="relative h-[var(--slider-track-height)] w-full grow overflow-hidden rounded-full bg-[var(--gray-80)]">
+      <SliderPrimitive.Track className="relative h-[var(--slider-track-height)] w-full grow overflow-hidden rounded-full bg-[var(--track)]">
         <SliderPrimitive.Range className="absolute h-full rounded-full bg-accent transition-[left,right] duration-150 ease-[var(--ease-standard)]" />
       </SliderPrimitive.Track>
       {values.map((v, i) => (

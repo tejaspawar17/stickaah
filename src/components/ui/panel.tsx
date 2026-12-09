@@ -51,7 +51,7 @@ export function Chip({
       aria-pressed={active}
       data-active={active || undefined}
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] bg-surface-field p-1.5 pr-3 text-footnote font-medium text-muted shadow-[inset_0_0_0_1px_var(--border-hairline)] transition-[background-color,color,box-shadow,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 data-[active]:bg-[var(--gray-80)] data-[active]:text-foreground data-[active]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]",
+        "flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] bg-surface-field p-1.5 pr-3 text-footnote font-medium text-muted shadow-[inset_0_0_0_1px_var(--border-hairline)] transition-[background-color,color,box-shadow,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 data-[active]:bg-[var(--surface-selected)] data-[active]:text-foreground data-[active]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]",
         className,
       )}
       {...props}
