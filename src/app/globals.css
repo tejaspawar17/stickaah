@@ -12,16 +12,17 @@
    * Level 1: primitives. Raw values, named by what they are.
    * Never used directly in components: go through level 2.
    * ========================================================== */
-  /* Grey scale: Stickaah's own warm-neutral greys */
-  --gray-50: #f4f3ef;
-  --gray-300: #9a9994;
-  --gray-500: #64635f;
-  --gray-650: #3a3a40;
-  --gray-700: #2a2a2e;
-  --gray-800: #1c1c1f;
-  --gray-850: #141416;
-  --gray-900: #0b0b0c;
-  --gray-950: #08080a;
+  /* Grey scale: true neutrals, matched to Endless Tools (checked 9 Dec):
+     canvas #0a0a0a, panels #1e1e1e, hairlines #373737, text #efefef / #959595 */
+  --gray-50: #efefef;
+  --gray-300: #959595;
+  --gray-500: #5e5e5e;
+  --gray-650: #373737;
+  --gray-700: #2a2a2a;
+  --gray-800: #1e1e1e;
+  --gray-850: #161616;
+  --gray-900: #0f0f0f;
+  --gray-950: #0a0a0a;
 
   /* Accent family: Carbon's 40 steps, tuned for a dark theme.
      Lime stays the action colour; the others label and categorise. */
@@ -91,19 +92,19 @@
    * Level 2: semantic. What a value means. Components use these.
    * ========================================================== */
   --surface-canvas: var(--gray-950);
-  --surface-base: var(--gray-900);
+  --surface-base: var(--gray-950);
   --surface-panel: var(--gray-850);
   --surface-raised: var(--gray-800);
-  --surface-hover: #232327;
+  --surface-hover: #262626;
   --surface-field: rgb(255 255 255 / 0.05);
   --surface-field-hover: rgb(255 255 255 / 0.09);
   --surface-selected: rgb(255 255 255 / 0.1);
   --track: rgb(255 255 255 / 0.08);
 
   /* Glass: three thicknesses, all driven by the knobs above */
-  --glass-subtle-bg: rgb(28 28 31 / calc(var(--glass-tint) * 0.75));
-  --glass-regular-bg: rgb(22 22 25 / var(--glass-tint));
-  --glass-thick-bg: rgb(18 18 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
+  --glass-subtle-bg: rgb(30 30 30 / calc(var(--glass-tint) * 0.75));
+  --glass-regular-bg: rgb(22 22 22 / var(--glass-tint));
+  --glass-thick-bg: rgb(20 20 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
   --glass-border-color: rgb(255 255 255 / var(--glass-border));
   --glass-highlight-color: rgb(255 255 255 / var(--glass-highlight));
 
@@ -136,13 +137,13 @@
   --status-success: var(--green-500);
 
   /* Elevation: layered soft shadows, scaled by one knob */
-  --elevation-1: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
-    0 2px 6px rgb(0 0 0 / calc(0.2 * var(--shadow-strength)));
-  --elevation-2: 0 2px 4px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
-    0 8px 24px rgb(0 0 0 / calc(0.35 * var(--shadow-strength)));
-  --elevation-3: 0 4px 8px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
-    0 16px 48px rgb(0 0 0 / calc(0.45 * var(--shadow-strength))),
-    0 32px 80px rgb(0 0 0 / calc(0.3 * var(--shadow-strength)));
+  --elevation-1: 0 1px 2px rgb(0 0 0 / calc(0.35 * var(--shadow-strength))),
+    0 2px 8px rgb(0 0 0 / calc(0.25 * var(--shadow-strength)));
+  --elevation-2: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
+    0 8px 24px rgb(0 0 0 / calc(0.45 * var(--shadow-strength)));
+  --elevation-3: 0 2px 4px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
+    0 12px 32px rgb(0 0 0 / calc(0.5 * var(--shadow-strength))),
+    0 24px 64px rgb(0 0 0 / calc(0.35 * var(--shadow-strength)));
 
   /* ============================================================
    * Level 3: component. One part's choices.

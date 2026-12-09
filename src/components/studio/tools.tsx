@@ -1,0 +1,366 @@
+"use client";
+
+import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { RadioGroup as RadioPrimitive } from "radix-ui";
+import {
+  ArrowCounterClockwiseIcon,
+  CubeIcon,
+  DownloadSimpleIcon,
+  DropIcon,
+  ImageSquareIcon,
+  ScissorsIcon,
+  XIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Tooltip } from "@/components/ui/tooltip";
+import { useSpring } from "@/lib/design-tokens";
+import { FINISHES, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { FINISH_FAMILIES, FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
+import { cn } from "@/lib/utils";
+import { FloatingWindow } from "./floating-window";
+
+/*
+ * The Endless Tools workflow: the main functions sit in a dock at the
+ * bottom. Each one opens an editable tool window; several can be open at
+ * once, and each can be dragged or closed. Phones show one at a time as a
+ * sheet above the dock.
+ */
+
+export type ToolId = "art" | "finish" | "cut" | "object" | "export";
+
+export const TOOLS: { id: ToolId; label: string; icon: Icon; key: string }[] = [
+  { id: "art", label: "Art", icon: ImageSquareIcon, key: "U" },
+  { id: "finish", label: "Finish", icon: DropIcon, key: "F" },
+  { id: "cut", label: "Cut", icon: ScissorsIcon, key: "C" },
+  { id: "object", label: "Objects", icon: CubeIcon, key: "O" },
+  { id: "export", label: "Export", icon: DownloadSimpleIcon, key: "S" },
+];
+
+/* ---------- Dock ---------- */
+
+export function Dock({ open, onToggle }: { open: Set<ToolId>; onToggle: (id: ToolId) => void }) {
+  const snappy = useSpring("snappy");
+  return (
+    <nav aria-label="Tools" className="glass-thick flex items-center gap-1 rounded-[var(--radius-bar)] p-1">
+      {TOOLS.map((t, i) => {
+        const active = open.has(t.id);
+        const isExport = t.id === "export";
+        return (
+          <React.Fragment key={t.id}>
+            {isExport && <span aria-hidden className="mx-0.5 h-6 w-px bg-hairline" />}
+            <Tooltip label={t.label} shortcut={[t.key]} side="top">
+              <button
+                type="button"
+                aria-label={t.label}
+                aria-pressed={active}
+                onClick={() => onToggle(t.id)}
+                className={cn(
+                  "relative flex h-11 min-w-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-2.5 text-caption text-muted transition-[color,transform] duration-200 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.94] sm:min-w-16 [&_svg]:size-5",
+                  active && "text-foreground",
+                  isExport && "text-accent-foreground",
+                )}
+              >
+                {active && !isExport && (
+                  <motion.span layoutId={`dock-${t.id}`} transition={snappy} className="absolute inset-0 rounded-[inherit] bg-[var(--surface-selected)] shadow-[inset_0_0_0_1px_var(--border-hairline)]" />
+                )}
+                {isExport && <span className="absolute inset-0 rounded-[inherit] bg-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]" />}
+                <t.icon className="relative" weight={active && !isExport ? "regular" : undefined} />
+                <span className="relative hidden leading-none sm:block">{t.label}</span>
+                {/* key hint for the first five tools on desktop */}
+                <span className="sr-only">{i + 1}</span>
+              </button>
+            </Tooltip>
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}
+
+/* ---------- Tool bodies ---------- */
+
+function Section({ label, children }: { label?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {label && <div className="text-caption text-subtle">{label}</div>}
+      {children}
+    </div>
+  );
+}
+
+function ArtTool({ onAddArt }: { onAddArt: () => void }) {
+  const { artSrc, artName, resetArt } = useEditor();
+  const custom = artSrc.startsWith("blob:");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="canvas-grid relative grid h-36 place-items-center overflow-hidden rounded-[var(--radius-md)] bg-surface-field shadow-[inset_0_0_0_1px_var(--border-hairline)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- blob URLs and a small local sample */}
+        <img src={artSrc} alt="" className="relative max-h-28 max-w-[80%] object-contain" />
+      </div>
+      <div className="flex items-center justify-between gap-2 text-caption">
+        <span className="truncate text-foreground">{artName}</span>
+        {custom && (
+          <button type="button" onClick={resetArt} className="shrink-0 text-subtle underline-offset-2 hover:text-foreground hover:underline">
+            Use the sample
+          </button>
+        )}
+      </div>
+      <Button size="sm" className="w-full" onClick={onAddArt}>
+        <ImageSquareIcon /> Upload image
+      </Button>
+      <p className="text-caption text-subtle">PNG, JPG or WebP up to 15 MB. You can also drop an image anywhere.</p>
+    </div>
+  );
+}
+
+function FinishTile({ finish }: { finish: Finish }) {
+  const n = FINISHES.indexOf(finish) + 1;
+  return (
+    <RadioPrimitive.Item
+      value={finish}
+      title={`${FINISH_LABEL[finish]} (${n})`}
+      className="group/tile flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-md)] p-1.5 text-caption text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.95] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground"
+    >
+      <span
+        aria-hidden
+        className="h-12 w-full rounded-[var(--radius-sm)] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] transition-shadow duration-300 group-data-[state=checked]/tile:shadow-[0_0_0_2px_var(--surface-panel),0_0_0_3.5px_var(--chip-selected-ring)]"
+        style={{ background: FINISH_SWATCH[finish] }}
+      />
+      <span className="w-full truncate text-center">{FINISH_LABEL[finish]}</span>
+    </RadioPrimitive.Item>
+  );
+}
+
+function FinishTool({ compact }: { compact?: boolean }) {
+  const { finish, setFinish } = useEditor();
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (compact) ref.current?.querySelector('[data-state="checked"]')?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [finish, compact]);
+  if (compact) {
+    // Phones: one swipeable row so the sticker stays in view
+    return (
+      <RadioPrimitive.Root
+        ref={ref}
+        aria-label="Finish"
+        value={finish}
+        onValueChange={(v) => setFinish(v as Finish)}
+        className="-mx-3 flex gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&>*]:w-[72px] [&>*]:shrink-0 [&_span[aria-hidden]]:h-10"
+      >
+        {FINISHES.map((f) => (
+          <FinishTile key={f} finish={f} />
+        ))}
+      </RadioPrimitive.Root>
+    );
+  }
+  return (
+    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-3">
+      {FINISH_FAMILIES.map((fam) => (
+        <Section
+          key={fam.label}
+          label={undefined}
+        >
+          <div className="flex items-center gap-1.5 text-caption text-subtle">
+            <span className="size-1.5 rounded-full" style={{ background: `var(${fam.accent})` }} />
+            {fam.label}
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {fam.finishes.map((f) => (
+              <FinishTile key={f} finish={f} />
+            ))}
+          </div>
+        </Section>
+      ))}
+    </RadioPrimitive.Root>
+  );
+}
+
+function Row({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
+  return (
+    <label className="grid grid-cols-[84px_1fr_48px] items-center gap-2 text-caption text-muted">
+      <span>{label}</span>
+      {children}
+      <span className="rounded-[var(--radius-sm)] bg-surface-field px-1.5 py-1 text-right font-mono text-caption text-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--border-hairline)]">
+        {value}
+      </span>
+    </label>
+  );
+}
+
+function CutTool() {
+  const s = useEditor();
+  const changed = s.borderMm !== DEFAULTS.borderMm || s.smoothing !== DEFAULTS.smoothing;
+  return (
+    <div className="flex flex-col gap-3">
+      <Row label="White border" value={`${s.borderMm}mm`}>
+        <Slider size="sm" aria-label="White border" min={2} max={12} step={1} value={[s.borderMm]} onValueChange={([v]) => s.setBorderMm(v)} />
+      </Row>
+      <Row label="Smoothing" value={`${s.smoothing}%`}>
+        <Slider size="sm" aria-label="Outline smoothing" min={0} max={100} step={5} value={[s.smoothing]} onValueChange={([v]) => s.setSmoothing(v)} />
+      </Row>
+      <div className="flex items-center justify-between">
+        <p className="text-caption text-subtle">The cut is made automatically.</p>
+        <Button variant="ghost" size="xs" disabled={!changed} onClick={s.resetCut}>
+          <ArrowCounterClockwiseIcon /> Reset
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ObjectTool() {
+  const { view, setView, object, setObject } = useEditor();
+  return (
+    <RadioPrimitive.Root
+      aria-label="Stick it on"
+      value={view === "object" ? object : ""}
+      onValueChange={(v) => {
+        setObject(v as BombObject);
+        setView("object");
+      }}
+      className="grid grid-cols-2 gap-1.5"
+    >
+      {OBJECTS.map((o) => (
+        <RadioPrimitive.Item
+          key={o}
+          value={o}
+          className="flex h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-surface-field text-caption text-muted shadow-[inset_0_0_0_1px_var(--border-hairline)] transition-[background-color,color,box-shadow,transform] duration-300 outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.96] data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]"
+        >
+          <span aria-hidden className="text-2xl">{OBJECT_META[o].emoji}</span>
+          {OBJECT_META[o].label}
+        </RadioPrimitive.Item>
+      ))}
+    </RadioPrimitive.Root>
+  );
+}
+
+const FORMATS = [
+  ["png", "PNG to print", "300 DPI, transparent"],
+  ["pdf", "PDF with cut line", "Print shops, cutters"],
+  ["svg", "Cut line SVG", "Cricut, Silhouette"],
+  ["glb", "3D model", "GLB for Blender or AR"],
+  ["story", "Instagram story", "1080 × 1920"],
+] as const;
+
+function ExportTool() {
+  const [format, setFormat] = React.useState("png");
+  return (
+    <div className="flex flex-col gap-3">
+      <RadioPrimitive.Root aria-label="Format" value={format} onValueChange={setFormat} className="flex flex-col gap-1">
+        {FORMATS.map(([v, t, sub]) => (
+          <RadioPrimitive.Item
+            key={v}
+            value={v}
+            className="flex cursor-pointer items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-left text-caption text-muted transition-colors outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]"
+          >
+            <span className="text-footnote">{t}</span>
+            <span className="text-subtle">{sub}</span>
+          </RadioPrimitive.Item>
+        ))}
+      </RadioPrimitive.Root>
+      <Button variant="primary" size="sm" disabled title="Downloads arrive in a later round">
+        <DownloadSimpleIcon /> Download (coming soon)
+      </Button>
+    </div>
+  );
+}
+
+/* ---------- Windows ---------- */
+
+const TITLES: Record<ToolId, string> = {
+  art: "Art",
+  finish: "Finish",
+  cut: "Cut",
+  object: "Stick it on",
+  export: "Export",
+};
+
+function ToolWindow({ id, onClose, onAddArt, className, phone }: { id: ToolId; onClose: () => void; onAddArt: () => void; className?: string; phone?: boolean }) {
+  return (
+    <FloatingWindow
+      title={TITLES[id]}
+      className={cn("w-full", className)}
+      bodyClassName="p-3 pt-1"
+      actions={
+        <button
+          type="button"
+          aria-label={`Close ${TITLES[id]}`}
+          onClick={onClose}
+          className="grid size-7 cursor-pointer place-items-center rounded-[var(--radius-sm)] text-subtle transition-colors outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] [&_svg]:size-3.5"
+        >
+          <XIcon />
+        </button>
+      }
+    >
+      {id === "art" && <ArtTool onAddArt={onAddArt} />}
+      {id === "finish" && <FinishTool compact={phone} />}
+      {id === "cut" && <CutTool />}
+      {id === "object" && <ObjectTool />}
+      {id === "export" && <ExportTool />}
+    </FloatingWindow>
+  );
+}
+
+/** Where each window docks by default on desktop: left column, right column, or centre. */
+const COLUMN: Record<ToolId, "left" | "right" | "center"> = {
+  art: "left",
+  cut: "left",
+  finish: "right",
+  object: "right",
+  export: "center",
+};
+
+export function ToolWindows({
+  open,
+  onClose,
+  onAddArt,
+  phone,
+}: {
+  open: Set<ToolId>;
+  onClose: (id: ToolId) => void;
+  onAddArt: () => void;
+  phone: boolean;
+}) {
+  const smooth = useSpring("smooth");
+  const list = TOOLS.map((t) => t.id).filter((id) => open.has(id));
+  const win = (id: ToolId) => (
+    <motion.div
+      key={id}
+      layout
+      initial={{ opacity: 0, y: 16, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.15 } }}
+      transition={smooth}
+      className="pointer-events-auto"
+    >
+      <ToolWindow id={id} onClose={() => onClose(id)} onAddArt={onAddArt} phone={phone} className={phone ? "max-h-[46dvh] overflow-y-auto" : undefined} />
+    </motion.div>
+  );
+
+  if (phone) {
+    return (
+      <div className="pointer-events-none absolute inset-x-2 bottom-[76px] z-30">
+        <AnimatePresence mode="popLayout">{list.slice(-1).map(win)}</AnimatePresence>
+      </div>
+    );
+  }
+  const col = (c: "left" | "right" | "center") => list.filter((id) => COLUMN[id] === c);
+  return (
+    <>
+      <div className="pointer-events-none absolute top-[84px] bottom-[96px] left-5 z-20 flex w-[288px] flex-col justify-end gap-3">
+        <AnimatePresence mode="popLayout">{col("left").map(win)}</AnimatePresence>
+      </div>
+      <div className="pointer-events-none absolute top-[84px] right-5 bottom-[96px] z-20 flex w-[300px] flex-col justify-end gap-3">
+        <AnimatePresence mode="popLayout">{col("right").map(win)}</AnimatePresence>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-[96px] z-30 flex justify-center">
+        <div className="w-[340px]">
+          <AnimatePresence mode="popLayout">{col("center").map(win)}</AnimatePresence>
+        </div>
+      </div>
+    </>
+  );
+}

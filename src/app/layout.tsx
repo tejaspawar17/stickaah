@@ -25,6 +25,7 @@ import {
   Young_Serif,
 } from "next/font/google";
 import "./globals.css";
+import { IconProvider } from "@/components/design/icon-provider";
 import { TokenSync } from "@/components/design/token-sync";
 
 const geistSans = Geist({
@@ -84,7 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full">
         <TokenSync />
-        {children}
+        <IconProvider>{children}</IconProvider>
       </body>
     </html>
   );
