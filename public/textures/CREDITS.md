@@ -15,3 +15,5 @@ Licences: [Poly Haven](https://polyhaven.com/license), [ambientCG](https://docs.
 satin_* and twill_* were modelled and rendered for Stickaah in Blender
 (procedural thread geometry, top-down orthographic bake, 9 Dec 2026).
 No third-party assets. Free to use with this project.
+satin_shade / satin_nor were refined in Adobe Substance 3D Sampler (Image to
+Material, Fabric) from Stickaah's own Blender render; no library assets used.
