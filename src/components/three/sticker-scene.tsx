@@ -52,9 +52,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);
       } else if (finish === "fabric" && art) {
-        const twill = await loadImage("/textures/fabric_diff.jpg");
-        if (cancelled) return;
-        embroideryRecipe(state.canvas, layout, art, twill);
+        embroideryRecipe(state.canvas, layout, art);
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {

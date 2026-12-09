@@ -33,43 +33,11 @@ function artLayer(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageEleme
   return c;
 }
 
-/** Shrinks a shape's alpha by `r` pixels (stamping shifted copies with destination-in). */
-function erode(shape: HTMLCanvasElement, r: number, steps = 32) {
-  const c = copyOf(shape);
-  const ctx = c.getContext("2d")!;
-  ctx.globalCompositeOperation = "destination-in";
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    ctx.drawImage(shape, Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return c;
-}
-
 function clipTo(ctx: CanvasRenderingContext2D, mask: HTMLCanvasElement) {
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
   ctx.drawImage(mask, 0, 0);
   ctx.restore();
-}
-
-/** Repeating diagonal lines, used for satin stitches and the merrow edge twist. */
-function stripes(w: number, h: number, angle: number, period: number, light: string, dark: string) {
-  const tile = makeCanvas(period, period);
-  const t = tile.getContext("2d")!;
-  const g = t.createLinearGradient(0, 0, period, 0);
-  g.addColorStop(0, dark);
-  g.addColorStop(0.45, light);
-  g.addColorStop(0.6, light);
-  g.addColorStop(1, dark);
-  t.fillStyle = g;
-  t.fillRect(0, 0, period, period);
-  const c = makeCanvas(w, h);
-  const ctx = c.getContext("2d")!;
-  const pat = ctx.createPattern(tile, "repeat")!;
-  pat.setTransform(new DOMMatrix().rotate(angle));
-  ctx.fillStyle = pat;
-  ctx.fillRect(0, 0, w, h);
-  return c;
 }
 
 /**
@@ -100,84 +68,54 @@ export function paperRecipe(
 }
 
 /**
- * Embroidered patch. Layers, bottom to top: twill backing in the border,
- * the art reduced to thread colours and filled with satin stitches, a raised
- * shadow where the stitching sits on the backing, and a twisted merrow edge
- * around the outline.
+ * Fabric patch: the art stitched onto a white die-cut patch. Recreated from
+ * the embroidered patch mockup's stack:
+ *   art with a drop shadow (Multiply 15%, noise)  - stitches sit raised
+ *   inner bevel on the art (soft, altitude 30)     - thread rounds over the edge
+ *   knit stitch relief + thread noise              - the fabric itself
  */
 export function embroideryRecipe(
   canvas: HTMLCanvasElement,
   layout: Layout,
   art: HTMLImageElement,
-  twill: HTMLImageElement | null,
 ) {
   const { width: w, height: h } = canvas;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const shape = copyOf(canvas);
   const u = w / 480; // one sticker unit in pixels
 
-  // 1. Backing: twill fabric over the whole patch
-  ctx.save();
-  ctx.fillStyle = "#efe9dc";
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillRect(0, 0, w, h);
-  if (twill) {
-    ctx.globalCompositeOperation = "luminosity";
-    ctx.globalAlpha = 0.35;
-    const pat = ctx.createPattern(twill, "repeat")!;
-    const k = (w / 2.2) / twill.width;
-    pat.setTransform(new DOMMatrix().scale(k, k));
-    ctx.fillStyle = pat;
-    ctx.fillRect(0, 0, w, h);
-  }
-  ctx.restore();
-
-  // 2. Art as thread. Like the Stitches Embroidery mockup, colours stay as
-  // they are and the knit relief (step 4) gives them the stitched look.
+  // 1. Raised stitching: redraw the art with a soft shadow onto the white patch
   const base = artLayer(canvas, layout, art);
-
-  // Outline stitch: a dark running stitch where the art meets the backing
-  const outline = copyOf(base);
-  const octx = outline.getContext("2d")!;
-  octx.globalCompositeOperation = "destination-out";
-  octx.drawImage(erode(base, Math.max(2, u * 1.6), 24), 0, 0);
-  octx.globalCompositeOperation = "source-in";
-  octx.fillStyle = "rgba(40, 24, 8, 0.75)";
-  octx.fillRect(0, 0, w, h);
-  const bctx = base.getContext("2d")!;
-  bctx.drawImage(outline, 0, 0);
-
-  // Raised: a soft shadow under the stitched area
   ctx.save();
-  ctx.shadowColor = "rgba(40, 30, 10, 0.55)";
-  ctx.shadowBlur = u * 3;
+  ctx.shadowColor = "rgba(30, 20, 10, 0.35)";
+  ctx.shadowBlur = u * 2.5;
   ctx.shadowOffsetY = u * 1.2;
   ctx.drawImage(base, 0, 0);
   ctx.restore();
 
-  // 3. Merrow edge: a twisted thread band around the outline
-  const edgeW = Math.max(10, u * 9);
-  const inner = erode(shape, edgeW);
-  const band = copyOf(shape);
-  const bandCtx = band.getContext("2d")!;
-  bandCtx.globalCompositeOperation = "destination-out";
-  bandCtx.drawImage(inner, 0, 0);
-  bandCtx.globalCompositeOperation = "source-in";
-  bandCtx.fillStyle = "#1f2a55";
-  bandCtx.fillRect(0, 0, w, h);
-  const bandMask = copyOf(band);
-  bandCtx.globalCompositeOperation = "overlay";
-  bandCtx.drawImage(stripes(w, h, 62, Math.max(4, Math.round(u * 3)), "#ffffff", "#000000"), 0, 0);
-  // Overlay paints into transparent pixels too: trim back to the band
-  bandCtx.globalCompositeOperation = "destination-in";
-  bandCtx.drawImage(bandMask, 0, 0);
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = u * 2;
-  ctx.drawImage(band, 0, 0);
-  ctx.restore();
-  clipTo(ctx, shape);
+  // 2. Inner bevel on the art: its alpha, softened, lit from the top
+  const soft = makeCanvas(w, h);
+  const sctx = soft.getContext("2d", { willReadFrequently: true })!;
+  sctx.filter = `blur(${Math.max(2, Math.round(u * 2))}px)`;
+  sctx.drawImage(base, 0, 0);
+  const sa = sctx.getImageData(0, 0, w, h).data;
+  const bevelH = new Float32Array(w * h);
+  for (let i = 0, j = 0; j < bevelH.length; i += 4, j++) bevelH[j] = sa[i + 3] / 255;
+  const bevel = relief(bevelH, w, h, { strength: 6, angle: 90 });
+  const ba = base.getContext("2d")!.getImageData(0, 0, w, h).data;
+  // Only inside the art
+  for (let i = 3; i < ba.length; i += 4) {
+    if (ba[i] < 128) {
+      bevel.highlights.data[i - 3] = bevel.highlights.data[i - 2] = bevel.highlights.data[i - 1] = 0;
+      bevel.shadows.data[i - 3] = bevel.shadows.data[i - 2] = bevel.shadows.data[i - 1] = 255;
+    }
+  }
+  const img0 = ctx.getImageData(0, 0, w, h);
+  composite(img0, [
+    { src: bevel.shadows, mode: "multiply", opacity: 0.45 },
+    { src: bevel.highlights, mode: "screen", opacity: 0.6 },
+  ]);
+  ctx.putImageData(img0, 0, 0);
 
   // 4. Knit stitches over the whole patch, as the mockup stacks them:
   //    stitch shadows Multiply 60%, stitch highlights Screen 45%,
