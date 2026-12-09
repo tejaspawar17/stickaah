@@ -216,6 +216,17 @@ export function embroideryRecipe(
   const base = artLayer(canvas, layout, art);
   posterize(base, 5, { angle: -38, period: Math.max(3, u * 2.2) });
 
+  // Outline stitch: a dark running stitch where the art meets the backing
+  const outline = copyOf(base);
+  const octx = outline.getContext("2d")!;
+  octx.globalCompositeOperation = "destination-out";
+  octx.drawImage(erode(base, Math.max(2, u * 1.6), 24), 0, 0);
+  octx.globalCompositeOperation = "source-in";
+  octx.fillStyle = "rgba(40, 24, 8, 0.75)";
+  octx.fillRect(0, 0, w, h);
+  const bctx = base.getContext("2d")!;
+  bctx.drawImage(outline, 0, 0);
+
   // Raised: a soft shadow under the stitched area
   ctx.save();
   ctx.shadowColor = "rgba(40, 30, 10, 0.55)";
@@ -225,7 +236,7 @@ export function embroideryRecipe(
   ctx.restore();
 
   // 3. Merrow edge: a twisted thread band around the outline
-  const edgeW = Math.max(8, u * 7);
+  const edgeW = Math.max(10, u * 9);
   const inner = erode(shape, edgeW);
   const band = copyOf(shape);
   const bandCtx = band.getContext("2d")!;
@@ -246,5 +257,82 @@ export function embroideryRecipe(
   ctx.drawImage(band, 0, 0);
   ctx.restore();
 
+  clipTo(ctx, shape);
+}
+
+/**
+ * Postage stamp. Printed ink is never clean: a fine halftone in the colour
+ * field, ink faded by age, and a cancellation postmark (rings, date and wavy
+ * lines) stamped across one corner in dark ink.
+ */
+export function stampRecipe(canvas: HTMLCanvasElement, layout: Layout) {
+  const ctx = canvas.getContext("2d")!;
+  const { pad, scale } = layout;
+  const shape = copyOf(canvas);
+  ctx.save();
+  ctx.setTransform(scale, 0, 0, scale, pad * scale, pad * scale);
+
+  // Halftone over the printed field
+  const fx = 32, fy = 32, fw = 336, fh = 290;
+  const dot = makeCanvas(8, 8);
+  const d = dot.getContext("2d")!;
+  d.fillStyle = "rgba(0,0,0,0.55)";
+  d.beginPath();
+  d.arc(4, 4, 1.6, 0, Math.PI * 2);
+  d.arc(0, 0, 1.6, 0, Math.PI * 2);
+  d.arc(8, 0, 1.6, 0, Math.PI * 2);
+  d.arc(0, 8, 1.6, 0, Math.PI * 2);
+  d.arc(8, 8, 1.6, 0, Math.PI * 2);
+  d.fill();
+  const pat = ctx.createPattern(dot, "repeat")!;
+  pat.setTransform(new DOMMatrix().scale(0.45).rotate(15));
+  ctx.globalCompositeOperation = "multiply";
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = pat;
+  ctx.fillRect(fx, fy, fw, fh);
+
+  // Faded ink: lift the darks and warm everything a little
+  ctx.globalAlpha = 0.22;
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = "#e8d9b8";
+  ctx.fillRect(0, 0, 400, 354);
+
+  // Cancellation postmark, top right
+  ctx.globalAlpha = 0.62;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.strokeStyle = "#1d1a2a";
+  ctx.fillStyle = "#1d1a2a";
+  ctx.translate(318, 92);
+  ctx.rotate(-0.21);
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 50, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 41, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.font = "700 12px ui-monospace, monospace";
+  ctx.fillText("STICKAAH", 0, -10);
+  ctx.font = "700 15px ui-monospace, monospace";
+  ctx.fillText("09 DEC", 0, 8);
+  ctx.font = "700 11px ui-monospace, monospace";
+  ctx.fillText("2026", 0, 23);
+  // Wavy cancel lines running left from the ring
+  ctx.lineWidth = 2.4;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    for (let x = -60; x >= -230; x -= 2) {
+      const y = i * 11 + Math.sin(x / 9) * 3.2;
+      if (x === -60) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Ink only lands on the stamp
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   clipTo(ctx, shape);
 }

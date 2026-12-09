@@ -99,7 +99,7 @@ function proceduralProps(
 ): Partial<THREE.MeshPhysicalMaterialParameters> {
   switch (finish) {
     case "glossy":
-      return { roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 };
+      return { roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 0.9 };
     case "matte":
       return { roughness: 0.9, normalMap: tiled(maps.grain, 3), normalScale: new THREE.Vector2(0.15, 0.15) };
     case "holo":
@@ -113,7 +113,7 @@ function proceduralProps(
         clearcoat: 1,
         clearcoatRoughness: 0.05,
         onBeforeCompile: holoShader,
-        customProgramCacheKey: () => "holo-v1",
+        customProgramCacheKey: () => "holo-v2",
       } as Partial<THREE.MeshPhysicalMaterialParameters>;
     case "glitter":
       return {
@@ -180,7 +180,11 @@ const HOLO_GLSL = /* glsl */ `
   // Foil shows most through white and pale ink, least through saturated ink
   float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
   float lum = dot(base, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb = mix(base, holo, mix(0.9, 0.3, sat) * (0.5 + 0.5 * lum));
+  diffuseColor.rgb = mix(base, holo, mix(0.95, 0.5, sat) * (0.55 + 0.45 * lum));
+  // Foil glint: the rainbow brightens where the surface faces the light band
+  float glint = pow(clamp(1.0 - abs(fract(hue * 2.0 + facing) - 0.5) * 2.0, 0.0, 1.0), 6.0);
+  vec3 pure = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  diffuseColor.rgb += pure * glint * 0.18 * (0.6 + 0.4 * lum);
 }
 `;
 

@@ -14,7 +14,7 @@ import {
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { embroideryRecipe, paperRecipe } from "@/lib/finish-recipes";
+import { embroideryRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
 /**
@@ -46,6 +46,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       ]);
       if (cancelled) return;
       const layout = drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
+      if (finish === "stamp") stampRecipe(state.canvas, layout);
       if (finish === "paper" || finish === "stamp") {
         const scan = await loadImage("/textures/paper_diff.jpg");
         if (cancelled) return;
@@ -78,26 +79,26 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   return { texture: state.tex, aspect };
 }
 
+/**
+ * Studio lighting for print finishes. No point light: a point light makes a
+ * hard white hotspot on gloss. Instead a soft key light gives the shading,
+ * and wide soft strips in the environment give the long, sliding sheen you
+ * see when you tilt a real vinyl sticker.
+ */
 function Lights() {
-  const key = React.useRef<THREE.PointLight>(null);
-  // The highlight glides after the pointer instead of jumping with it
-  useFrame(({ pointer }, dt) => {
-    const l = key.current;
-    if (!l) return;
-    l.position.x = THREE.MathUtils.damp(l.position.x, pointer.x * 4, 6, dt);
-    l.position.y = THREE.MathUtils.damp(l.position.y, pointer.y * 3, 6, dt);
-    l.position.z = 3;
-  });
   return (
     <>
-      <ambientLight intensity={0.35} />
-      <pointLight ref={key} intensity={8} distance={12} color="#ffffff" />
+      <ambientLight intensity={0.45} />
+      <directionalLight position={[2, 3, 5]} intensity={1.4} />
       <Environment resolution={256}>
-        <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[8, 2, 1]} />
-        <Lightformer form="rect" intensity={4} color="#ff5fa2" position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[4, 6, 1]} />
-        <Lightformer form="rect" intensity={4} color="#2f5bff" position={[5, 0, 2]} rotation-y={-Math.PI / 2} scale={[4, 6, 1]} />
-        <Lightformer form="ring" intensity={3} color="#d4ff3a" position={[0, -3, 4]} scale={2} />
-        <Lightformer form="rect" intensity={3} color="#19b8a6" position={[0, 0, 6]} scale={[3, 3, 1]} />
+        {/* Long diagonal sheen strip in front: slides across as the sticker tilts */}
+        <Lightformer form="rect" intensity={1.1} position={[-1.5, 1.5, 5]} rotation-z={-0.6} scale={[12, 0.5, 1]} />
+        {/* Soft overhead box */}
+        <Lightformer form="rect" intensity={0.8} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[10, 6, 1]} />
+        {/* Coloured rims for foil and chrome to pick up */}
+        <Lightformer form="rect" intensity={2.2} color="#ff5fa2" position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[4, 6, 1]} />
+        <Lightformer form="rect" intensity={2.2} color="#2f5bff" position={[5, 0, 2]} rotation-y={-Math.PI / 2} scale={[4, 6, 1]} />
+        <Lightformer form="rect" intensity={1.2} color="#19b8a6" position={[0, -4, 3]} rotation-x={-Math.PI / 2} scale={[8, 3, 1]} />
       </Environment>
     </>
   );
