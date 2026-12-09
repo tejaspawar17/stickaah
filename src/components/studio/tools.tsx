@@ -18,7 +18,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { FINISHES, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
-import { FINISH_FAMILIES, FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
+import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
 import { FloatingWindow } from "./floating-window";
 
@@ -157,22 +157,9 @@ function FinishTool({ compact }: { compact?: boolean }) {
     );
   }
   return (
-    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-4">
-      {FINISH_FAMILIES.map((fam) => (
-        <Section
-          key={fam.label}
-          label={undefined}
-        >
-          <div className="flex items-center gap-1.5 text-caption text-subtle">
-            <span className="size-1.5 rounded-full" style={{ background: `var(${fam.accent})` }} />
-            {fam.label}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {fam.finishes.map((f) => (
-              <FinishTile key={f} finish={f} />
-            ))}
-          </div>
-        </Section>
+    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="grid grid-cols-3 gap-1.5">
+      {FINISHES.map((f) => (
+        <FinishTile key={f} finish={f} />
       ))}
     </RadioPrimitive.Root>
   );

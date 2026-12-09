@@ -8,18 +8,12 @@ import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
  * 3. save or share
  * Cut settings and the object view are secondary, one tap away.
  */
-export const FINISHES = [
-  "glossy",
-  "matte",
-  "stamp",
-  "holo",
-  "chrome",
-  "glitter",
-  "paper",
-  "crumpled",
-  "fabric",
-] as const;
-export type Finish = (typeof FINISHES)[number];
+/** Every finish the renderer knows. Matte, chrome and glitter are parked for now. */
+export const ALL_FINISHES = ["glossy", "holo", "crumpled", "paper", "stamp", "fabric", "matte", "chrome", "glitter"] as const;
+export type Finish = (typeof ALL_FINISHES)[number];
+
+/** The six main finishes shown in the app (Tejas, 9 Dec). Keys 1–6 follow this order. */
+export const FINISHES: Finish[] = ["glossy", "holo", "crumpled", "paper", "stamp", "fabric"];
 
 export const OBJECTS = ["soda-can", "lemon", "traffic-cone", "floppy-disk"] as const;
 export type BombObject = (typeof OBJECTS)[number];

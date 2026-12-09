@@ -16,7 +16,7 @@ function Bar({ children, className }: { children: React.ReactNode; className?: s
 }
 
 const SHORTCUTS: [string, string][] = [
-  ["1–9", "Pick a finish"],
+  ["1–6", "Pick a finish"],
   ["← →", "Previous or next finish"],
   ["U", "Art"],
   ["F", "Finish window"],
