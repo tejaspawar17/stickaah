@@ -96,7 +96,7 @@ function smoothLoop(pts: number[], step: number) {
 
 /**
  * Draws `strip` (a column of stitches, its top row at the edge) along every
- * loop, `width` px into the shape, as grey into `ctx` (which should start
+ * loop, `width` px into the shape (`density` > 1 packs the threads tighter), as grey into `ctx` (which should start
  * black). Overlaps keep the lighter value, so the column never darkens
  * where it bends.
  */
@@ -108,9 +108,11 @@ export function strokeStrip(
   strip: HTMLImageElement,
   width: number,
   phase = 0,
+  density = 1,
 ) {
   const k = strip.height / width; // strip px per canvas px
-  const usable = strip.width - Math.ceil(k * 8) - 2;
+  const ku = k * density; // along the edge: >1 packs more threads in
+  const usable = strip.width - Math.ceil(ku * 8) - 2;
   ctx.save();
   ctx.globalCompositeOperation = "lighten";
   ctx.imageSmoothingQuality = "high";
@@ -135,10 +137,10 @@ export function strokeStrip(
       if (l < 1e-3) continue;
       const tx = (x1 - x0) / l, ty = (y1 - y0) / l;
       const nx = -ty * side, ny = tx * side;
-      const sx = (s * k) % usable;
+      const sx = (s * ku) % usable;
       const len = l + 1.2; // a little overlap so bends leave no seams
       ctx.setTransform(tx, ty, nx, ny, x0, y0);
-      ctx.drawImage(strip, sx, 0, len * k, strip.height, 0, -0.5, len, width + 0.5);
+      ctx.drawImage(strip, sx, 0, len * ku, strip.height, 0, -0.5, len, width + 0.5);
       s += l;
     }
   }

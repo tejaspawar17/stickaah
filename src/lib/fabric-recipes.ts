@@ -153,17 +153,19 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     }
     for (let j = 0; j < shapeMask.length; j++) if (shapeMask[j] && !artMask[j]) area++;
     const rimW = Math.max(6, (area / Math.max(1, len)) * 1.05);
-    const draw = (mask: Uint8Array, width: number, into: Float32Array, phase: number, strip = maps.outline!) => {
+    const draw = (mask: Uint8Array, width: number, into: Float32Array, phase: number, strip = maps.outline!, density = 1) => {
       const c = canvasOf(w, h);
       const g = c.getContext("2d", { willReadFrequently: true })!;
       g.fillStyle = "#000";
       g.fillRect(0, 0, w, h);
-      strokeStrip(g, traceLoops(mask, w, h), mask, w, strip, width, phase);
+      strokeStrip(g, traceLoops(mask, w, h), mask, w, strip, width, phase, density);
       const d = g.getImageData(0, 0, w, h).data;
       for (let i = 0, j = 0; j < into.length; i += 4, j++) into[j] = d[i] / 255;
     };
-    draw(shapeMask, rimW + 2, rim, 0);
-    if (maps.outlineShade) draw(shapeMask, rimW + 2, rimShade, 0, maps.outlineShade);
+    // Thread count of the merrow edge: the Blender strip packed 1.8x tighter
+    const dens = maps.outlineShade ? 1.8 : 1;
+    draw(shapeMask, rimW + 2, rim, 0, maps.outline!, dens);
+    if (maps.outlineShade) draw(shapeMask, rimW + 2, rimShade, 0, maps.outlineShade, dens);
     else draw(artMask, Math.max(5, u * 6), edge, 977);
   }
 
