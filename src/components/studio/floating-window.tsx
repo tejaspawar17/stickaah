@@ -55,13 +55,13 @@ export function FloatingWindow({
       <header
         onPointerDown={(e) => canDrag && controls.start(e)}
         className={cn(
-          "relative flex h-10 shrink-0 items-center justify-center px-3 select-none",
+          "relative flex h-11 shrink-0 items-center justify-center px-[var(--window-pad)] select-none",
           canDrag && "cursor-grab active:cursor-grabbing",
         )}
       >
-        <DotsSixVerticalIcon aria-hidden className="absolute left-3 size-3.5 text-subtle" />
+        <DotsSixVerticalIcon aria-hidden className="absolute left-[var(--window-pad)] size-3.5 text-subtle" />
         <h2 className="text-footnote font-medium text-foreground">{title}</h2>
-        {actions ? <div className="absolute right-2 flex items-center gap-1">{actions}</div> : null}
+        {actions ? <div className="absolute right-[calc(var(--window-pad)-6px)] flex items-center gap-1">{actions}</div> : null}
       </header>
       <div className={cn("relative min-h-0 flex-1", bodyClassName)}>{children}</div>
     </motion.section>

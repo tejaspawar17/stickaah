@@ -153,6 +153,17 @@
   --window-radius: var(--radius-lg);
   /* Concentric corners: a container's radius = its children's radius + its padding */
   --radius-bar: calc(var(--radius-md) + 4px);
+
+  /* Layout spacing (8 pt grid), one scale for every breakpoint:
+     --edge   screen edge to any floating bar or window
+     --gap    between neighbouring windows and bars
+     --bar-h  height of a toolbar (4px padding + 36px items + 2px border)
+     --dock-h height of the bottom dock */
+  --edge: 12px;
+  --gap: 8px;
+  --bar-h: 46px;
+  --dock-h: 54px;
+  --window-pad: 12px;
   --radius-strip: calc(var(--radius-md) + 6px);
   --window-padding: var(--space-3);
   --chip-selected-ring: var(--accent-active);
@@ -289,6 +300,20 @@
 
 html {
   color-scheme: dark;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --edge: 16px;
+    --gap: 12px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --edge: 20px;
+    --gap: 12px;
+    --window-pad: 14px;
+  }
 }
 
 body {

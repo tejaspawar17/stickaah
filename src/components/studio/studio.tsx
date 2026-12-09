@@ -119,14 +119,14 @@ export function Studio() {
         {picker.input}
 
         {/* The sticker is the screen */}
-        <main className="absolute inset-0 pt-[112px] pb-[84px] md:pt-[76px] lg:pt-[88px] lg:pb-[96px]">
+        <main className="absolute inset-0 pt-[calc(var(--edge)+var(--bar-h)*2+var(--gap)*2)] pb-[calc(var(--edge)+var(--dock-h)+40px)] md:pt-[calc(var(--edge)+var(--bar-h)+var(--gap))]">
           <h1 className="sr-only">Stickaah sticker editor</h1>
           <motion.div key={view} className="h-full" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={smooth}>
             <StickerScene />
           </motion.div>
         </main>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-[80px] z-10 flex justify-center lg:bottom-[88px]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-10 flex justify-center">
           <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-caption text-muted backdrop-blur">{caption}</span>
         </div>
 
@@ -139,7 +139,7 @@ export function Studio() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: -24, scale: 0.97 }}
               transition={smooth}
-              className="absolute top-[84px] left-5 z-10 hidden h-[min(320px,36vh)] w-[288px] lg:flex"
+              className="absolute top-[calc(var(--edge)+var(--bar-h)+var(--gap))] left-[var(--edge)] z-10 hidden h-[min(320px,36vh)] w-[288px] lg:flex"
             >
               <FloatingWindow title="Flat artwork" className="w-full">
                 <div className="canvas-grid absolute inset-0" />
@@ -155,7 +155,7 @@ export function Studio() {
           <TopBar />
         </motion.div>
         <motion.div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:p-5"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center p-[var(--edge)] pb-[max(var(--edge),env(safe-area-inset-bottom))]"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...smooth, delay: 0.15 }}

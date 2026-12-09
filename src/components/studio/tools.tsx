@@ -58,7 +58,7 @@ export function Dock({ open, onToggle }: { open: Set<ToolId>; onToggle: (id: Too
                 aria-pressed={active}
                 onClick={() => onToggle(t.id)}
                 className={cn(
-                  "relative flex h-11 min-w-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-2.5 text-caption text-muted transition-[color,transform] duration-200 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.94] sm:min-w-16 [&_svg]:size-5",
+                  "relative flex h-11 min-w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-2.5 text-caption text-muted transition-[color,transform] duration-200 outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.94] sm:min-w-16 [&_svg]:size-5",
                   active && "text-foreground",
                   isExport && "text-accent-foreground",
                 )}
@@ -148,7 +148,7 @@ function FinishTool({ compact }: { compact?: boolean }) {
         aria-label="Finish"
         value={finish}
         onValueChange={(v) => setFinish(v as Finish)}
-        className="-mx-3 flex gap-1 overflow-x-auto px-3 [scrollbar-width:none] [&>*]:w-[72px] [&>*]:shrink-0 [&_span[aria-hidden]]:h-10"
+        className="-mx-[var(--window-pad)] flex gap-1.5 overflow-x-auto px-[var(--window-pad)] [scrollbar-width:none] [&>*]:w-[72px] [&>*]:shrink-0 [&_span[aria-hidden]]:h-10"
       >
         {FINISHES.map((f) => (
           <FinishTile key={f} finish={f} />
@@ -157,7 +157,7 @@ function FinishTool({ compact }: { compact?: boolean }) {
     );
   }
   return (
-    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-3">
+    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-4">
       {FINISH_FAMILIES.map((fam) => (
         <Section
           key={fam.label}
@@ -167,7 +167,7 @@ function FinishTool({ compact }: { compact?: boolean }) {
             <span className="size-1.5 rounded-full" style={{ background: `var(${fam.accent})` }} />
             {fam.label}
           </div>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-3 gap-1.5">
             {fam.finishes.map((f) => (
               <FinishTile key={f} finish={f} />
             ))}
@@ -283,7 +283,7 @@ function ToolWindow({ id, onClose, onAddArt, className, phone }: { id: ToolId; o
     <FloatingWindow
       title={TITLES[id]}
       className={cn("w-full", className)}
-      bodyClassName="p-3 pt-1"
+      bodyClassName="px-[var(--window-pad)] pb-[var(--window-pad)]"
       actions={
         <button
           type="button"
@@ -342,7 +342,7 @@ export function ToolWindows({
 
   if (phone) {
     return (
-      <div className="pointer-events-none absolute inset-x-2 bottom-[76px] z-30">
+      <div className="pointer-events-none absolute inset-x-[var(--edge)] bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-30 mx-auto md:max-w-[440px]">
         <AnimatePresence mode="popLayout">{list.slice(-1).map(win)}</AnimatePresence>
       </div>
     );
@@ -350,13 +350,13 @@ export function ToolWindows({
   const col = (c: "left" | "right" | "center") => list.filter((id) => COLUMN[id] === c);
   return (
     <>
-      <div className="pointer-events-none absolute top-[84px] bottom-[96px] left-5 z-20 flex w-[288px] flex-col justify-end gap-3">
+      <div className="pointer-events-none absolute top-[calc(var(--edge)+var(--bar-h)+var(--gap))] bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] left-[var(--edge)] z-20 flex w-[288px] flex-col justify-end gap-[var(--gap)]">
         <AnimatePresence mode="popLayout">{col("left").map(win)}</AnimatePresence>
       </div>
-      <div className="pointer-events-none absolute top-[84px] right-5 bottom-[96px] z-20 flex w-[300px] flex-col justify-end gap-3">
+      <div className="pointer-events-none absolute top-[calc(var(--edge)+var(--bar-h)+var(--gap))] right-[var(--edge)] bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-20 flex w-[300px] flex-col justify-end gap-[var(--gap)]">
         <AnimatePresence mode="popLayout">{col("right").map(win)}</AnimatePresence>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[96px] z-30 flex justify-center">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-30 flex justify-center">
         <div className="w-[340px]">
           <AnimatePresence mode="popLayout">{col("center").map(win)}</AnimatePresence>
         </div>

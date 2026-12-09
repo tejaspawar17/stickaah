@@ -78,8 +78,8 @@ export function TopBar() {
   const { showArtwork, toggleArtwork } = useEditor();
   const router = useRouter();
   return (
-    <header className="pointer-events-none relative flex flex-col gap-2 p-3 lg:p-5">
-      <div className="flex items-start justify-between gap-2">
+    <header className="pointer-events-none relative flex flex-col gap-[var(--gap)] p-[var(--edge)]">
+      <div className="flex items-start justify-between gap-[var(--gap)]">
         <div className="pointer-events-auto flex items-center gap-2">
           <Bar className="px-1">
             <Link href="/" aria-label="Stickaah home" className="rounded-[var(--radius-md)] px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
