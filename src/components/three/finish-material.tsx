@@ -103,17 +103,16 @@ function proceduralProps(
     case "matte":
       return { roughness: 0.9, normalMap: tiled(maps.grain, 3), normalScale: new THREE.Vector2(0.15, 0.15) };
     case "holo":
-      // Reference recipe: rainbow gradient on Multiply over the art, plus a
-      // prism facet pattern on Color Burn at 20%. Done in the shader so the
+      // Whole image becomes foil (Tejas, 9 Dec). Done in the shader so the
       // rainbow shifts as the sticker tilts.
       return {
-        metalness: 0.25,
-        roughness: 0.16,
-        envMapIntensity: 1.6,
+        metalness: 0.6,
+        roughness: 0.22,
+        envMapIntensity: 1.3,
         clearcoat: 1,
         clearcoatRoughness: 0.05,
         onBeforeCompile: holoShader,
-        customProgramCacheKey: () => "holo-v2",
+        customProgramCacheKey: () => "holo-v3",
       } as Partial<THREE.MeshPhysicalMaterialParameters>;
     case "glitter":
       return {
@@ -162,29 +161,23 @@ function proceduralProps(
 const HOLO_GLSL = /* glsl */ `
 #include <normal_fragment_maps>
 {
+  // Full-image foil: the art itself is the foil. Its own light and dark
+  // decide where each colour of the rainbow sits, so the foil follows the
+  // shapes and shading of the image; tilting shifts the whole spectrum.
+  vec3 base = diffuseColor.rgb;
+  float L = dot(base, vec3(0.299, 0.587, 0.114));
   vec3 V = normalize(vViewPosition);
   float facing = dot(normal, V);
   vec2 huv = vMapUv;
-  vec2 cuv = huv * 34.0;
-  vec2 cell = floor(cuv);
-  vec2 f = fract(cuv);
-  float tri = step(f.x, f.y);
-  float facet = fract(sin(dot(cell + tri * 7.13, vec2(12.9898, 78.233))) * 43758.5453);
-  float hue = fract(facing * 1.4 + huv.x * 0.9 + huv.y * 0.45 + facet * 0.08 + normal.x * 0.9 + normal.y * 0.6);
-  vec3 rainbow = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-  rainbow = mix(vec3(1.0), rainbow, 0.75);
-  vec3 base = diffuseColor.rgb;
-  vec3 mult = base * rainbow;
-  vec3 burn = clamp(1.0 - (1.0 - mult) / (0.55 + 0.45 * facet), 0.0, 1.0);
-  vec3 holo = mix(mult, burn, 0.2);
-  // Foil shows most through white and pale ink, least through saturated ink
-  float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
-  float lum = dot(base, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb = mix(base, holo, mix(0.95, 0.5, sat) * (0.55 + 0.45 * lum));
-  // Foil glint: the rainbow brightens where the surface faces the light band
-  float glint = pow(clamp(1.0 - abs(fract(hue * 2.0 + facing) - 0.5) * 2.0, 0.0, 1.0), 6.0);
-  vec3 pure = clamp(abs(mod(hue * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-  diffuseColor.rgb += pure * glint * 0.18 * (0.6 + 0.4 * lum);
+  // Fine diffraction grain, far smaller than the art's detail
+  float grain = fract(sin(dot(floor(huv * 1400.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float phase = L * 2.2 + facing * 1.5 + normal.x * 1.3 + normal.y * 0.9 + (huv.x * 0.6 + huv.y * 0.3) + grain * 0.05;
+  vec3 rb = clamp(abs(mod(fract(phase) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  // Foil brightness follows the art's tones; deep shadows stay dark
+  vec3 foil = mix(vec3(0.9), rb, 0.65) * (0.38 + 0.8 * smoothstep(0.02, 0.9, L));
+  // A little of the art's own colour so the image still reads
+  vec3 tinted = mix(foil, foil * base * 1.6, 0.25);
+  diffuseColor.rgb = clamp(tinted, 0.0, 1.0);
 }
 `;
 

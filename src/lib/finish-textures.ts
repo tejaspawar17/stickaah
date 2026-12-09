@@ -33,9 +33,6 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
     normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 1.4 },
     roughness: { src: "/textures/crumpled_rough.jpg", tile: 1 },
   },
-  holo: {
-    normal: { src: "/textures/foil_nor.jpg", tile: 1, scale: 0.35 },
-  },
   matte: {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.2 },
   },
