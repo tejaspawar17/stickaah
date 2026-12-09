@@ -166,10 +166,13 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   }
 
   // Fill stitches over the art
-  if (maps.fill) {
-    const fill = tiledMap(maps.fill, w, h, u * 210, 90);
-    const l = splitLight(fill, (j) => isArt(j) || (isRim(j) && rim[j] < 0.08), w, h, 1.0);
-    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.6 }, { src: l.highlights, mode: "screen", opacity: 0.45 });
+  // (twill yarn goes into the height map below, so it is lit as round ridges)
+  const fillH = maps.fill ? tiledMap(maps.fill, w, h, u * 150, 0) : null;
+  if (fillH) {
+    // Soft groove shadow between the yarns
+    const g = new Float32Array(w * h).fill(1);
+    for (let j = 0; j < g.length; j++) if (isArt(j) || (isRim(j) && rim[j] < 0.08)) g[j] = 0.55 + 0.45 * Math.sqrt(fillH[j]);
+    layers.push({ src: greyLayer(g, w, h, 0, 1), mode: "multiply", opacity: 0.35 });
   } else if (maps.satin) {
     const satin = tiledMap(maps.satin, w, h, u * 50, -12);
     const l = splitLight(satin, isArt, w, h, 1.4);
@@ -182,19 +185,19 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     if (shape[j] < 0.5) continue;
     if (isRim(j)) {
       const s = maps.outline ? rim[j] : 0.6;
-      height[j] = 0.35 + s * 0.9;
-      ao[j] = 0.68 + 0.32 * Math.min(1, s * 1.3);
+      height[j] = 0.35 + s * 0.9 + (fillH && s < 0.08 ? fillH[j] * 0.25 : 0);
+      ao[j] = 0.8 + 0.2 * Math.min(1, s * 1.5);
     } else {
       const s = edge[j];
-      height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8;
+      height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8 + (fillH ? fillH[j] * 0.3 * (1 - Math.min(1, s * 2)) : 0);
       if (s > 0.02) ao[j] = 0.55 + 0.45 * Math.min(1, s * 1.3);
     }
   }
-  const lit = relief(height, w, h, { strength: 6, angle: 110 });
+  const lit = relief(height, w, h, { strength: 5, angle: 110 });
   layers.push(
-    { src: greyLayer(ao, w, h, 0, 1), mode: "multiply", opacity: 0.7 },
-    { src: lit.shadows, mode: "multiply", opacity: 0.55 },
-    { src: lit.highlights, mode: "screen", opacity: 0.55 },
+    { src: greyLayer(ao, w, h, 0, 1), mode: "multiply", opacity: 0.6 },
+    { src: lit.shadows, mode: "multiply", opacity: 0.42 },
+    { src: lit.highlights, mode: "screen", opacity: 0.6 },
     { src: noiseLayer(w, h, 70), mode: "overlay", opacity: 0.15 },
   );
   const img = ctx.getImageData(0, 0, w, h);
