@@ -75,7 +75,7 @@ export function drawSticker(
 
   if (art) {
     const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
-    return { pad, scale, artRect };
+    return { pad, scale, artRect, border: borderUnits(borderMm) };
   }
 
   // Die-cut white border

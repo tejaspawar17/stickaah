@@ -5,9 +5,10 @@
  * layer engine as the other finishes.
  */
 import { composite, relief, type Layer } from "./layer-engine";
+import { strokeStrip, traceLoops } from "./contour";
 
 type Rect = { x: number; y: number; w: number; h: number };
-type Layout = { pad: number; scale: number; artRect?: Rect };
+type Layout = { pad: number; scale: number; artRect?: Rect; border?: number };
 
 function hash(a: number, b: number) {
   const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -100,7 +101,7 @@ function splitLight(shade: Float32Array, mask: (j: number) => boolean, w: number
   return { shadows: sh, highlights: hi };
 }
 
-export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null };
+export type FabricMaps = { satin: HTMLImageElement | null; twill: HTMLImageElement | null; outline?: HTMLImageElement | null; fill?: HTMLImageElement | null };
 
 /** A grey layer from a 0..1 field, mapped to lo..hi. */
 function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number) {
@@ -114,8 +115,11 @@ function greyLayer(f: Float32Array, w: number, h: number, lo: number, hi: number
 }
 
 /**
- * Embroidered patch: the art in satin stitches, raised over a white twill
- * patch, with a rounded merrow rim around the die-cut edge.
+ * Embroidered patch, built from stitches made in Substance 3D Sampler's
+ * Embroidery filter (Tejas's CMIYGL2 setup): the art in fill stitches, a
+ * satin outline column running round the art's edge, and the white die-cut
+ * border sewn as one thick satin (merrow) column. The columns are a real
+ * stitch strip bent along each outline, like a Photoshop pattern stroke.
  */
 export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art: HTMLImageElement, maps: FabricMaps = { satin: null, twill: null }) {
   const { width: w, height: h } = canvas;
@@ -124,49 +128,74 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   const u = w / 480;
   const inArt = artAlpha(w, h, layout, art);
   const artSoft = artAlpha(w, h, layout, art, Math.max(2, Math.round(u * 1.6)));
-  const rimW = Math.max(6, Math.round(u * 4.5));
-  const shapeSoft = shapeAlpha(canvas, rimW);
   const shape = shapeAlpha(canvas);
   const isArt = (j: number) => shape[j] >= 0.5 && inArt[j] > 0.5;
-  const isRim = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5 && shapeSoft[j] < 0.97;
-  const isBack = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5 && shapeSoft[j] >= 0.97;
+  const isRim = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5;
 
   const layers: Layer[] = [];
-  // Smart-object style: real thread renders from Blender, laid over the art
-  if (maps.satin) {
+  // Fill stitches over the art
+  if (maps.fill) {
+    const fill = tiledMap(maps.fill, w, h, u * 260, -24);
+    const l = splitLight(fill, isArt, w, h, 1.3);
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.55 }, { src: l.highlights, mode: "screen", opacity: 0.5 });
+  } else if (maps.satin) {
     const satin = tiledMap(maps.satin, w, h, u * 50, -12);
     const l = splitLight(satin, isArt, w, h, 1.4);
-    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.55 }, { src: l.highlights, mode: "screen", opacity: 0.7 });
-  }
-  if (maps.twill) {
-    const tw = tiledMap(maps.twill, w, h, u * 40, 45);
-    const l = splitLight(tw, isBack, w, h, 2.5);
-    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.8 }, { src: l.highlights, mode: "screen", opacity: 0.5 });
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.5 }, { src: l.highlights, mode: "screen", opacity: 0.6 });
   }
 
-  // Raised stitching over the backing, and the rounded merrow rim
+  // Satin columns: the Sampler stitch strip bent along each outline
+  const rim = new Float32Array(w * h);
+  const edge = new Float32Array(w * h);
+  if (maps.outline) {
+    const shapeMask = new Uint8Array(w * h);
+    const artMask = new Uint8Array(w * h);
+    for (let j = 0; j < shapeMask.length; j++) {
+      shapeMask[j] = shape[j] >= 0.5 ? 1 : 0;
+      artMask[j] = isArt(j) ? 1 : 0;
+    }
+    // The border's mean width: its area over the outline's length
+    const loops = traceLoops(shapeMask, w, h);
+    let len = 0, area = 0;
+    for (const lp of loops) for (let i = 0; i < lp.length; i += 2) {
+      const n = lp.length;
+      len += Math.hypot(lp[(i + 2) % n] - lp[i], lp[(i + 3) % n] - lp[i + 1]);
+    }
+    for (let j = 0; j < shapeMask.length; j++) if (shapeMask[j] && !artMask[j]) area++;
+    const rimW = Math.max(6, (area / Math.max(1, len)) * 1.15);
+    const draw = (mask: Uint8Array, width: number, into: Float32Array, phase: number) => {
+      const c = canvasOf(w, h);
+      const g = c.getContext("2d", { willReadFrequently: true })!;
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, w, h);
+      strokeStrip(g, traceLoops(mask, w, h), mask, w, maps.outline!, width, phase);
+      const d = g.getImageData(0, 0, w, h).data;
+      for (let i = 0, j = 0; j < into.length; i += 4, j++) into[j] = d[i] / 255;
+    };
+    draw(shapeMask, rimW + 2, rim, 0);
+    draw(artMask, Math.max(5, u * 6), edge, 977);
+  }
+
   const height = new Float32Array(w * h);
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const j = y * w + x;
-      if (shape[j] < 0.5) continue;
-      if (isRim(j)) {
-        const t = Math.min(1, Math.max(0, (shapeSoft[j] - 0.5) / 0.47));
-        const gx = shapeSoft[j + 1] - shapeSoft[j - 1];
-        const gy = shapeSoft[j + w] - shapeSoft[j - w];
-        const along = (x * -gy + y * gx) / (Math.hypot(gx, gy) + 1e-6);
-        const thread = 0.75 + 0.25 * Math.sin((along / Math.max(2, u * 1.1)) * Math.PI);
-        height[j] = Math.sin(t * Math.PI) * 0.9 * thread + 0.3;
-      } else {
-        height[j] = 0.3 + artSoft[j] * 0.9;
-      }
+  const ao = new Float32Array(w * h).fill(1);
+  for (let j = 0; j < height.length; j++) {
+    if (shape[j] < 0.5) continue;
+    if (isRim(j)) {
+      const s = maps.outline ? rim[j] : 0.6;
+      height[j] = 0.35 + s * 0.9;
+      ao[j] = 0.68 + 0.32 * Math.min(1, s * 1.3);
+    } else {
+      const s = edge[j];
+      height[j] = 0.45 + artSoft[j] * 0.3 + s * 0.8;
+      if (s > 0.02) ao[j] = 0.55 + 0.45 * Math.min(1, s * 1.3);
     }
   }
-  const lit = relief(height, w, h, { strength: 5, angle: 100 });
+  const lit = relief(height, w, h, { strength: 6, angle: 110 });
   layers.push(
+    { src: greyLayer(ao, w, h, 0, 1), mode: "multiply", opacity: 0.7 },
     { src: lit.shadows, mode: "multiply", opacity: 0.55 },
-    { src: lit.highlights, mode: "screen", opacity: 0.5 },
-    { src: noiseLayer(w, h, 70), mode: "overlay", opacity: 0.18 },
+    { src: lit.highlights, mode: "screen", opacity: 0.55 },
+    { src: noiseLayer(w, h, 70), mode: "overlay", opacity: 0.15 },
   );
   const img = ctx.getImageData(0, 0, w, h);
   composite(img, layers);
