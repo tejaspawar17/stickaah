@@ -89,7 +89,6 @@ export function Studio() {
     <MotionConfig reducedMotion="user">
     <TooltipProvider>
       <div className="dot-grid relative h-dvh overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgb(255_255_255/0.06),transparent_60%)]" />
         {picker.input}
 
         {/* The sticker is the screen */}

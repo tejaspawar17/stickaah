@@ -28,7 +28,7 @@ export function FinishStrip() {
   }, [finish]);
   return (
     <div className="pointer-events-none flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:p-5">
-      <div className="glass-thick pointer-events-auto max-w-full overflow-hidden rounded-[var(--radius-lg)]">
+      <div className="glass-thick pointer-events-auto max-w-full overflow-hidden rounded-[var(--radius-strip)]">
         <div ref={ref} onScroll={check} className={cn("overflow-x-auto p-1.5 [scrollbar-width:none]", more && "[mask-image:linear-gradient(to_right,black_calc(100%-40px),transparent)]")}>
           <RadioCards aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)}>
             {FINISHES.map((f, i) => (

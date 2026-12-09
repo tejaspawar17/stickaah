@@ -153,6 +153,9 @@
   --toolbar-height: 52px;
   --dock-height: 60px;
   --window-radius: var(--radius-lg);
+  /* Concentric corners: a container's radius = its children's radius + its padding */
+  --radius-bar: calc(var(--radius-md) + 4px);
+  --radius-strip: calc(var(--radius-md) + 6px);
   --window-padding: var(--space-3);
   --chip-selected-ring: var(--accent-active);
   --slider-track-height: 6px;

@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { SaveDialog } from "./save-dialog";
 
 function Bar({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("glass-thick flex items-center gap-1 rounded-[var(--radius-lg)] p-1", className)}>{children}</div>;
+  return <div className={cn("glass-thick flex items-center gap-1 rounded-[var(--radius-bar)] p-1", className)}>{children}</div>;
 }
 
 function AdjustCut() {
@@ -42,7 +42,7 @@ function AdjustCut() {
     <Popover>
       <Tooltip label="Adjust cut" shortcut={["C"]} side="bottom">
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-9" data-shortcut="c" aria-label="Adjust cut">
+          <Button variant="ghost" size="sm" className="h-9 rounded-[var(--radius-md)]" data-shortcut="c" aria-label="Adjust cut">
             <ScissorsIcon /> <span className="hidden sm:inline">Adjust cut</span>
           </Button>
         </PopoverTrigger>
@@ -118,7 +118,7 @@ export function TopBar({ onAddArt, saveOpen, setSaveOpen }: { onAddArt: () => vo
       <div className="flex items-start justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-2">
           <Bar className="px-1">
-            <Link href="/" aria-label="Stickaah home" className="rounded-[var(--radius-md)] px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
+            <Link href="/" aria-label="Stickaah home" className="rounded-[var(--radius-md)] px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]">
               {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG logo */}
               <img src="/brand/stickaah-logo.svg" alt="Stickaah" width={91} height={28} className="h-7 w-auto -rotate-3 transition-transform duration-500 ease-[var(--ease-standard)] hover:scale-105 hover:rotate-0" />
             </Link>
@@ -144,7 +144,7 @@ export function TopBar({ onAddArt, saveOpen, setSaveOpen }: { onAddArt: () => vo
         <div className="pointer-events-auto flex items-center gap-2">
           <Bar>
             <Tooltip label="Add your art" shortcut={["U"]} side="bottom">
-              <Button variant="ghost" size="sm" className="h-9" onClick={onAddArt} aria-label="Add art">
+              <Button variant="ghost" size="sm" className="h-9 rounded-[var(--radius-md)]" onClick={onAddArt} aria-label="Add art">
                 <ImageSquareIcon /> <span className="hidden sm:inline">Add art</span>
               </Button>
             </Tooltip>
@@ -152,7 +152,7 @@ export function TopBar({ onAddArt, saveOpen, setSaveOpen }: { onAddArt: () => vo
           </Bar>
           <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
             <DialogTrigger asChild>
-              <Button variant="primary" className="h-11 rounded-[var(--radius-lg)] px-4">
+              <Button variant="primary" className="h-[46px] rounded-[var(--radius-bar)] px-4">
                 <DownloadSimpleIcon /> Save
               </Button>
             </DialogTrigger>
