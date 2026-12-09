@@ -14,7 +14,7 @@ import {
 import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { embroideryRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
+import { crumpledRecipe, embroideryRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
 import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
 /**
@@ -56,9 +56,18 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
         embroideryRecipe(state.canvas, layout, art, twill);
       }
-      applyMockup(state.canvas, {
+      const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
+      if (finish === "crumpled") {
+        applyMockup(state.canvas, { displace: displaceArgs });
+        const [creases, photo] = await Promise.all([
+          loadImage("/textures/crumpled_disp.jpg"),
+          loadImage("/textures/crumpled_diff.jpg"),
+        ]);
+        if (cancelled) return;
+        if (creases) crumpledRecipe(state.canvas, creases, photo);
+      } else applyMockup(state.canvas, {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
-        displace: displace && set?.displace ? { ...set.displace, img: displace } : undefined,
+        displace: displaceArgs,
       });
       // A resized canvas needs a fresh GPU texture, not an in-place update
       const size = `${state.canvas.width}x${state.canvas.height}`;

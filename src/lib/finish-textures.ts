@@ -28,7 +28,6 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.5 },
   },
   crumpled: {
-    overlay: { src: "/textures/crumpled_diff.jpg", blend: "soft-light", opacity: 0.8, tile: 1 },
     displace: { src: "/textures/crumpled_disp.jpg", strength: 7, tile: 1 },
     normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 1.4 },
     roughness: { src: "/textures/crumpled_rough.jpg", tile: 1 },

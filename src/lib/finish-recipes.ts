@@ -4,6 +4,8 @@
  * already drawn sticker canvas, after drawSticker.
  */
 
+import { composite, relief, tiledHeight, type Layer } from "./layer-engine";
+
 type Rect = { x: number; y: number; w: number; h: number };
 type Layout = { pad: number; scale: number; artRect?: Rect };
 
@@ -71,81 +73,30 @@ function stripes(w: number, h: number, angle: number, period: number, light: str
 }
 
 /**
- * Vintage paper. Reference recipe: a shadows layer set to Multiply at 50%
- * and a highlights layer set to Screen at 57%, both pulled from one paper
- * scan, then a warm age tone and darker, worn edges.
+ * Vintage paper, as the Paper Texture mockup stacks it:
+ *   Paper Tone  Multiply 100%  (a warm off-white)
+ *   Shadows     Multiply 50%   (the fibres lit from the top left, dark side)
+ *   Highlights  Screen 57%     (the same fibres, light side)
+ * Fibres come from a paper scan used as a height map, so the art keeps its
+ * colour and only picks up a fine embossed grain, like the Photoshop render.
  */
-export function paperRecipe(canvas: HTMLCanvasElement, paper: HTMLImageElement, tile = 1) {
+export function paperRecipe(
+  canvas: HTMLCanvasElement,
+  paper: HTMLImageElement,
+  opts: { tone?: string; shadows?: number; highlights?: number; grain?: number } = {},
+) {
   const { width: w, height: h } = canvas;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const shape = copyOf(canvas);
-
-  // Split the scan into shadows (darker than average) and highlights (lighter)
-  const scan = makeCanvas(w, h);
-  const sctx = scan.getContext("2d")!;
-  const pat = sctx.createPattern(paper, "repeat")!;
-  const k = w / tile / paper.width;
-  pat.setTransform(new DOMMatrix().scale(k, k));
-  sctx.fillStyle = pat;
-  sctx.fillRect(0, 0, w, h);
-  const px = sctx.getImageData(0, 0, w, h);
-  let sum = 0;
-  for (let i = 0; i < px.data.length; i += 16) sum += px.data[i] * 0.3 + px.data[i + 1] * 0.59 + px.data[i + 2] * 0.11;
-  const mean = sum / (px.data.length / 16) / 255;
-  const shadows = sctx.createImageData(w, h);
-  const lights = sctx.createImageData(w, h);
-  for (let i = 0; i < px.data.length; i += 4) {
-    const L = (px.data[i] * 0.3 + px.data[i + 1] * 0.59 + px.data[i + 2] * 0.11) / 255;
-    // Shadows: 1 at average, darker below it. Contrast pushed so fibres show.
-    const s = Math.max(0, Math.min(1, 1 - (mean - L) * 3.2)) * 255;
-    // Highlights: 0 at average, brighter above it
-    const hl = Math.max(0, Math.min(1, (L - mean) * 3.2)) * 255;
-    shadows.data[i] = shadows.data[i + 1] = shadows.data[i + 2] = s;
-    shadows.data[i + 3] = 255;
-    lights.data[i] = lights.data[i + 1] = lights.data[i + 2] = hl;
-    lights.data[i + 3] = 255;
-  }
-  const sh = makeCanvas(w, h);
-  sh.getContext("2d")!.putImageData(shadows, 0, 0);
-  const li = makeCanvas(w, h);
-  li.getContext("2d")!.putImageData(lights, 0, 0);
-
-  ctx.save();
-  // Age tone: warm the whole print slightly and flatten the blacks
-  ctx.globalCompositeOperation = "multiply";
-  ctx.fillStyle = "#f1e2c2";
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = "lighten";
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = "#3a2c1e";
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = 0.5;
-  ctx.globalCompositeOperation = "multiply";
-  ctx.drawImage(sh, 0, 0);
-  ctx.globalAlpha = 0.57;
-  ctx.globalCompositeOperation = "screen";
-  ctx.drawImage(li, 0, 0);
-  ctx.restore();
-
-  // Worn edges: a brown band just inside the outline
-  const inner = erode(shape, Math.max(6, w / 160));
-  const edge = copyOf(shape);
-  const ectx = edge.getContext("2d")!;
-  ectx.globalCompositeOperation = "destination-out";
-  ectx.filter = `blur(${Math.round(w / 220)}px)`;
-  ectx.drawImage(inner, 0, 0);
-  ectx.filter = "none";
-  ectx.globalCompositeOperation = "source-in";
-  ectx.fillStyle = "#8a6a3e";
-  ectx.fillRect(0, 0, w, h);
-  ctx.save();
-  ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.55;
-  ctx.drawImage(edge, 0, 0);
-  ctx.restore();
-
-  clipTo(ctx, shape);
+  const height = tiledHeight(paper, w, h, (w / paper.width) * 0.9);
+  const { highlights, shadows } = relief(height, w, h, { strength: opts.grain ?? 9 });
+  const base = ctx.getImageData(0, 0, w, h);
+  composite(base, [
+    { src: opts.tone ?? "#ece8de", mode: "multiply", opacity: 1 },
+    { src: shadows, mode: "multiply", opacity: opts.shadows ?? 0.5 },
+    { src: highlights, mode: "screen", opacity: opts.highlights ?? 0.57 },
+  ]);
+  ctx.putImageData(base, 0, 0);
 }
 
 /**
@@ -335,4 +286,53 @@ export function stampRecipe(canvas: HTMLCanvasElement, layout: Layout) {
   // Ink only lands on the stamp
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   clipTo(ctx, shape);
+}
+
+/**
+ * Crumpled vinyl, as crumpled-sticker mockups stack it (after the art is
+ * displaced by the crease map):
+ *   Crease shadows     Multiply 60%
+ *   Crease highlights  Screen 30%
+ *   Crease photo       Soft Light 50%  (true Photoshop soft light)
+ */
+export function crumpledRecipe(
+  canvas: HTMLCanvasElement,
+  creases: HTMLImageElement,
+  photo: HTMLImageElement | null,
+  opts: { shadows?: number; highlights?: number; softLight?: number } = {},
+) {
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const k = w / creases.width;
+  const height = tiledHeight(creases, w, h, k);
+  const { highlights, shadows } = relief(height, w, h, { strength: 10 });
+  const layers: Layer[] = [
+    { src: shadows, mode: "multiply", opacity: opts.shadows ?? 0.6 },
+    { src: highlights, mode: "screen", opacity: opts.highlights ?? 0.3 },
+  ];
+  if (photo) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const pctx = c.getContext("2d", { willReadFrequently: true })!;
+    const pat = pctx.createPattern(photo, "repeat")!;
+    pat.setTransform(new DOMMatrix().scale(w / photo.width, w / photo.width));
+    pctx.fillStyle = pat;
+    pctx.fillRect(0, 0, w, h);
+    // Centre the photo on mid grey (a high pass), so it adds creases
+    // without lifting the whole sticker
+    const img = pctx.getImageData(0, 0, w, h);
+    let sum = 0;
+    for (let i = 0; i < img.data.length; i += 4) sum += img.data[i];
+    const shift = 128 - sum / (img.data.length / 4);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.min(255, Math.max(0, img.data[i] * 0.3 + img.data[i + 1] * 0.59 + img.data[i + 2] * 0.11 + shift));
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    }
+    layers.push({ src: img, mode: "soft-light", opacity: opts.softLight ?? 0.5 });
+  }
+  const base = ctx.getImageData(0, 0, w, h);
+  composite(base, layers);
+  ctx.putImageData(base, 0, 0);
 }
