@@ -56,8 +56,8 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         const [satin, twill, outline, fill] = await Promise.all([
           loadImage("/textures/fabric/satin_shade.jpg"),
           loadImage("/textures/fabric/twill_shade.jpg"),
-          finish === "fabric" ? loadImage("/textures/fabric/outline_strip.png") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/fill_tile.png") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/merrow_strip.png") : null,
+          finish === "fabric" ? loadImage("/textures/fabric/twill_fill.png") : null,
         ]);
         if (cancelled) return;
         if (finish === "stitch") stitchesRecipe(state.canvas, layout, art, { satin, twill });

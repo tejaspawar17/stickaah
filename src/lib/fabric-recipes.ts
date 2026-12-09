@@ -133,17 +133,6 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
   const isRim = (j: number) => shape[j] >= 0.5 && inArt[j] <= 0.5;
 
   const layers: Layer[] = [];
-  // Fill stitches over the art
-  if (maps.fill) {
-    const fill = tiledMap(maps.fill, w, h, u * 260, -24);
-    const l = splitLight(fill, isArt, w, h, 1.3);
-    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.55 }, { src: l.highlights, mode: "screen", opacity: 0.5 });
-  } else if (maps.satin) {
-    const satin = tiledMap(maps.satin, w, h, u * 50, -12);
-    const l = splitLight(satin, isArt, w, h, 1.4);
-    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.5 }, { src: l.highlights, mode: "screen", opacity: 0.6 });
-  }
-
   // Satin columns: the Sampler stitch strip bent along each outline
   const rim = new Float32Array(w * h);
   const edge = new Float32Array(w * h);
@@ -174,6 +163,17 @@ export function embroideryRecipe(canvas: HTMLCanvasElement, layout: Layout, art:
     };
     draw(shapeMask, rimW + 2, rim, 0);
     draw(artMask, Math.max(5, u * 6), edge, 977);
+  }
+
+  // Fill stitches over the art
+  if (maps.fill) {
+    const fill = tiledMap(maps.fill, w, h, u * 210, 90);
+    const l = splitLight(fill, (j) => isArt(j) || (isRim(j) && rim[j] < 0.08), w, h, 1.0);
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.6 }, { src: l.highlights, mode: "screen", opacity: 0.45 });
+  } else if (maps.satin) {
+    const satin = tiledMap(maps.satin, w, h, u * 50, -12);
+    const l = splitLight(satin, isArt, w, h, 1.4);
+    layers.push({ src: l.shadows, mode: "multiply", opacity: 0.5 }, { src: l.highlights, mode: "screen", opacity: 0.6 });
   }
 
   const height = new Float32Array(w * h);
