@@ -15,7 +15,7 @@ import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { crumpledRecipe, embroideryRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
-import { finishProps, useFinishMaps, useScanMaps } from "./finish-material";
+import { BAKED_FINISHES, bakedProps, finishProps, useFinishMaps, useScanMaps } from "./finish-material";
 
 /**
  * Draws the sticker into a canvas texture, applies the finish's mockup
@@ -159,6 +159,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
               alphaTest={0.5}
               side={THREE.FrontSide}
               {...props}
+              {...(BAKED_FINISHES.includes(finish) ? bakedProps(texture) : {})}
             />
           ) : (
             <meshStandardMaterial
@@ -331,7 +332,7 @@ export default function StickerScene() {
       key={bomb ? "bomb" : "tilt"}
       dpr={[1, 1.75]}
       camera={{ position: [0, 0, bomb ? 4.6 : 4], fov: 35 }}
-      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
       shadows
     >
       <Lights />

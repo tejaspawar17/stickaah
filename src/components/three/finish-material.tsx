@@ -93,6 +93,22 @@ export function finishProps(
   return base;
 }
 
+/**
+ * Finishes whose look is fully built in the 2D layer stack, like a Photoshop
+ * mockup. The 3D material then shows the image as it is (emissive), and the
+ * lights only add a little shading and the moving sheen as it tilts.
+ */
+export const BAKED_FINISHES: Finish[] = ["paper", "stamp", "fabric", "stitch", "crumpled"];
+
+export function bakedProps(texture: THREE.Texture): Partial<THREE.MeshPhysicalMaterialParameters> {
+  return {
+    emissiveMap: texture,
+    emissive: new THREE.Color("#ffffff"),
+    emissiveIntensity: 0.82,
+    color: new THREE.Color("#4a4a4a"),
+  };
+}
+
 function proceduralProps(
   finish: Finish,
   maps: Maps,
@@ -128,7 +144,6 @@ function proceduralProps(
     case "paper":
       return {
         roughness: 0.97,
-        color: new THREE.Color("#f2e4c4"),
         normalMap: tiled(maps.grain, 5),
         normalScale: new THREE.Vector2(0.35, 0.35),
       };
@@ -150,8 +165,8 @@ function proceduralProps(
     case "stitch":
       return {
         roughness: 1,
-        sheen: 1,
-        sheenRoughness: 0.45,
+        sheen: 0.35,
+        sheenRoughness: 0.5,
         sheenColor: new THREE.Color("#ffffff"),
         normalMap: tiled(maps.weave, 10),
         normalScale: new THREE.Vector2(0.9, 0.9),
