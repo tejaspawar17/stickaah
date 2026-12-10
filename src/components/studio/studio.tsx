@@ -28,7 +28,7 @@ function useShortcuts(toggle: (id: ToolId) => void) {
       const s = useEditor.getState();
       const i = FINISHES.indexOf(s.finish);
       const tool = TOOLS.find((x) => x.key.toLowerCase() === e.key);
-      if (/^[1-7]$/.test(e.key)) s.setFinish(FINISHES[Number(e.key) - 1]);
+      if (/^[1-9]$/.test(e.key) && Number(e.key) <= FINISHES.length) s.setFinish(FINISHES[Number(e.key) - 1]);
       else if (e.key === "ArrowRight" && !t.closest("[role=radiogroup]")) s.setFinish(FINISHES[(i + 1) % FINISHES.length]);
       else if (e.key === "ArrowLeft" && !t.closest("[role=radiogroup]")) s.setFinish(FINISHES[(i - 1 + FINISHES.length) % FINISHES.length]);
       else if (e.key === "v") s.setView(s.view === "object" ? "sticker" : "object");

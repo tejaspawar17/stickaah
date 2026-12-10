@@ -16,7 +16,20 @@ import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { crumpledRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
 import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
-import { BAKED_FINISHES, bakedProps, finishProps, useFinishMaps, useScanMaps } from "./finish-material";
+import {
+  BAKED_FINISHES,
+  SURFACE_FINISHES,
+  SURFACE_NORMAL_SCALE,
+  bakedProps,
+  finishBody,
+  finishProps,
+  useFinishMaps,
+  useScanMaps,
+} from "./finish-material";
+import { surfaceRecipe, type SurfaceKind } from "@/lib/material-tiles";
+
+/** Fabric-like finishes take their soft edge glow from the art's own colour. */
+const ART_SHEEN: Finish[] = ["flock", "fleece", "satin", "mesh", "knit"];
 
 /**
  * Draws the sticker into a canvas texture, applies the finish's mockup
@@ -33,6 +46,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return { canvas, tex };
   });
   const [aspect, setAspect] = React.useState(1);
+  const [surface, setSurface] = React.useState<THREE.Texture | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
@@ -80,6 +94,16 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
         displace: displaceArgs,
       });
+      // Holes, loops and threads cut into the art at its own size, with a
+      // matching normal map so the light follows every thread
+      if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
+        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind));
+        normal.anisotropy = 8;
+        setSurface((old) => {
+          old?.dispose();
+          return normal;
+        });
+      } else setSurface(null);
       // A resized canvas needs a fresh GPU texture, not an in-place update
       const size = `${state.canvas.width}x${state.canvas.height}`;
       if (state.tex.userData.size !== size) {
@@ -96,7 +120,59 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       cancelled = true;
     };
   }, [borderMm, stamp, finish, state, artSrc]);
-  return { texture: state.tex, aspect };
+  return { texture: state.tex, aspect, surface };
+}
+
+/** Material settings for a finish, plus the art-aligned surface normal if it has one. */
+function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.Texture | null) {
+  const maps = useFinishMaps();
+  const scans = useScanMaps(finish);
+  return React.useMemo(() => {
+    const p = finishProps(finish, maps, scans);
+    if (surface) {
+      const k = SURFACE_NORMAL_SCALE[finish] ?? 1;
+      p.normalMap = surface;
+      p.normalScale = new THREE.Vector2(k, k);
+    }
+    if (ART_SHEEN.includes(finish)) p.sheenColorMap = texture;
+    return p;
+  }, [finish, maps, scans, surface, texture]);
+}
+
+/**
+ * A short pile of fibres for flock and fleece: thin copies of the face
+ * stacked just above it, each keeping fewer strands than the one below, so
+ * the tips thin out and the roots look denser and darker.
+ */
+function Fuzz({ w, h, texture, fuzz }: { w: number; h: number; texture: THREE.Texture; fuzz: NonNullable<ReturnType<typeof finishBody>["fuzz"]> }) {
+  const maps = useFinishMaps();
+  const strands = React.useMemo(() => {
+    const t = maps.strands.clone();
+    t.repeat.set(fuzz.repeat, fuzz.repeat / (w / h));
+    t.needsUpdate = true;
+    return t;
+  }, [maps, fuzz.repeat, w, h]);
+  return (
+    <>
+      {Array.from({ length: fuzz.shells }, (_, i) => {
+        const k = (i + 1) / fuzz.shells;
+        const tone = 0.72 + 0.4 * k;
+        return (
+          <mesh key={i} position-z={k * fuzz.length} renderOrder={i + 1}>
+            <planeGeometry args={[w, h]} />
+            <meshStandardMaterial
+              map={texture}
+              alphaMap={strands}
+              alphaTest={0.3 + 0.62 * k}
+              color={new THREE.Color(tone, tone, tone)}
+              roughness={1}
+              depthWrite
+            />
+          </mesh>
+        );
+      })}
+    </>
+  );
 }
 
 /**
@@ -127,10 +203,9 @@ function Lights() {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const maps = useFinishMaps();
-  const { texture, aspect } = useStickerTexture(borderMm, finish);
-  const scans = useScanMaps(finish);
-  const props = React.useMemo(() => finishProps(finish, maps, scans), [finish, maps, scans]);
+  const { texture, aspect, surface } = useStickerTexture(borderMm, finish);
+  const props = useFinishProps(finish, texture, surface);
+  const body = finishBody(finish);
   const viewport = useThree((st) => st.viewport);
   const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
   const h = w / aspect;
@@ -159,11 +234,12 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
     g.position.y = THREE.MathUtils.damp(g.position.y, Math.sin(t * 0.8) * 0.03, 3, dt);
   });
 
-  const layers = 6;
+  const layers = body.layers;
   return (
     <group ref={group}>
+      {body.fuzz && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} />}
       {Array.from({ length: layers }, (_, i) => (
-        <mesh key={i} position-z={-i * 0.004}>
+        <mesh key={i} position-z={-i * body.gap}>
           <planeGeometry args={[w, h]} />
           {i === 0 ? (
             <meshPhysicalMaterial
@@ -178,7 +254,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
             <meshStandardMaterial
               alphaMap={texture}
               alphaTest={0.5}
-              color={i === layers - 1 ? "#d9d4c7" : "#f4efe3"}
+              color={i === layers - 1 ? "#d9d4c7" : body.edge}
               roughness={0.9}
               side={THREE.DoubleSide}
             />
@@ -269,9 +345,8 @@ function FitToView({ children }: { children: React.ReactNode }) {
 
 function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const maps = useFinishMaps();
-  const { texture } = useStickerTexture(borderMm, finish);
-  const scans = useScanMaps(finish);
-  const props = React.useMemo(() => finishProps(finish, maps, scans), [finish, maps, scans]);
+  const { texture, surface } = useStickerTexture(borderMm, finish);
+  const props = useFinishProps(finish, texture, surface);
   const decals = <StickerDecals object={object} texture={texture} props={props} />;
 
   switch (object) {

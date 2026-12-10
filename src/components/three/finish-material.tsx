@@ -11,6 +11,7 @@ import {
   swirlMap,
   weaveNormal,
 } from "@/lib/procedural-maps";
+import { dentNormal, fibreNormal, fleeceNormal, poreNormal, satinNormal, strandMask } from "@/lib/material-tiles";
 
 type Maps = ReturnType<typeof makeMaps>;
 function makeMaps() {
@@ -21,6 +22,12 @@ function makeMaps() {
     grain: speckleNormal(256, 11),
     stitch: stitchNormal(),
     swirl: swirlMap(),
+    dent: dentNormal(),
+    fibre: fibreNormal(),
+    pore: poreNormal(),
+    satin: satinNormal(),
+    fleece: fleeceNormal(),
+    strands: strandMask(),
   };
 }
 
@@ -109,6 +116,28 @@ export function bakedProps(texture: THREE.Texture): Partial<THREE.MeshPhysicalMa
   };
 }
 
+/**
+ * How a finish is built as an object: how thick the sticker is, and whether
+ * it grows a short pile of fibres (drawn as stacked "shells" above the face).
+ */
+export type FinishBody = { layers: number; gap: number; edge: string; fuzz?: { shells: number; length: number; repeat: number } };
+export function finishBody(finish: Finish): FinishBody {
+  switch (finish) {
+    case "foam":
+      return { layers: 14, gap: 0.0055, edge: "#f7f3ea" };
+    case "flock":
+      return { layers: 6, gap: 0.004, edge: "#f4efe3", fuzz: { shells: 6, length: 0.012, repeat: 5 } };
+    case "fleece":
+      return { layers: 6, gap: 0.004, edge: "#f4efe3", fuzz: { shells: 10, length: 0.03, repeat: 3.2 } };
+    default:
+      return { layers: 6, gap: 0.004, edge: "#f4efe3" };
+  }
+}
+
+/** Finishes whose pattern is cut into the art at its own size (holes, loops). */
+export const SURFACE_FINISHES = ["perforated", "mesh", "knit"] as const;
+export const SURFACE_NORMAL_SCALE: Partial<Record<Finish, number>> = { perforated: 0.8, mesh: 1.1, knit: 1.6 };
+
 function proceduralProps(
   finish: Finish,
   maps: Maps,
@@ -161,6 +190,69 @@ function proceduralProps(
         normalMap: tiled(maps.grain, 4),
         normalScale: new THREE.Vector2(0.25, 0.25),
       };
+    // ----- Materials added 10 Dec (ideas from the Lightrails study, our own maps)
+    case "foil":
+      // Metallic foil with the art's colour, hand-pressed dents and a gloss coat
+      return {
+        metalness: 0.75,
+        roughness: 0.2,
+        clearcoat: 1,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 1.4,
+        normalMap: tiled(maps.dent, 2.2),
+        normalScale: new THREE.Vector2(0.32, 0.32),
+      };
+    case "flock":
+      // Velvet pile: no gloss at all, the glow comes from the fibre edges (sheen)
+      return {
+        roughness: 1,
+        sheen: 1,
+        sheenRoughness: 0.32,
+        sheenColor: new THREE.Color("#ffffff"),
+        normalMap: tiled(maps.fibre, 18),
+        normalScale: new THREE.Vector2(0.45, 0.45),
+      };
+    case "perforated":
+      // Window vinyl: glossy film, holes come from the surface recipe
+      return { roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12 };
+    case "foam":
+      return {
+        roughness: 0.94,
+        sheen: 0.4,
+        sheenRoughness: 0.7,
+        sheenColor: new THREE.Color("#ffffff"),
+        normalMap: tiled(maps.pore, 4),
+        normalScale: new THREE.Vector2(0.7, 0.7),
+      };
+    case "satin":
+      // Floss that shines along the thread: anisotropic highlight plus sheen
+      return {
+        roughness: 0.34,
+        metalness: 0.12,
+        anisotropy: 0.75,
+        anisotropyRotation: Math.PI / 4,
+        sheen: 0.7,
+        sheenRoughness: 0.25,
+        sheenColor: new THREE.Color("#ffffff"),
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.32,
+        normalMap: tiled(maps.satin, 1.1),
+        normalScale: new THREE.Vector2(1.4, 1.4),
+      };
+    case "fleece":
+      return {
+        roughness: 1,
+        sheen: 0.9,
+        sheenRoughness: 0.95,
+        sheenColor: new THREE.Color("#ffffff"),
+        normalMap: tiled(maps.fleece, 8),
+        normalScale: new THREE.Vector2(0.9, 0.9),
+      };
+    case "mesh":
+      // Shiny polyester thread; the holes and threads come from the surface recipe
+      return { roughness: 0.55, sheen: 0.9, sheenRoughness: 0.35, sheenColor: new THREE.Color("#ffffff"), clearcoat: 0.15 };
+    case "knit":
+      return { roughness: 0.9, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color("#ffffff") };
     case "fabric":
     case "stitch":
       return {

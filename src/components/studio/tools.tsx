@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
-import { FINISHES, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
 import { FloatingWindow } from "./floating-window";
@@ -121,7 +121,7 @@ function FinishTile({ finish }: { finish: Finish }) {
   return (
     <RadioPrimitive.Item
       value={finish}
-      title={`${FINISH_LABEL[finish]} (${n})`}
+      title={n <= 9 ? `${FINISH_LABEL[finish]} (${n})` : FINISH_LABEL[finish]}
       className="group/tile flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-md)] p-1.5 text-caption text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.95] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground"
     >
       <span
@@ -150,16 +150,28 @@ function FinishTool({ compact }: { compact?: boolean }) {
         onValueChange={(v) => setFinish(v as Finish)}
         className="-mx-[var(--window-pad)] flex gap-1.5 overflow-x-auto px-[var(--window-pad)] [scrollbar-width:none] [&>*]:w-[72px] [&>*]:shrink-0 [&_span[aria-hidden]]:h-10"
       >
-        {FINISHES.map((f) => (
-          <FinishTile key={f} finish={f} />
+        {FINISH_GROUPS.map((g, gi) => (
+          <React.Fragment key={g.label}>
+            {gi > 0 && <span aria-hidden className="!w-px shrink-0 self-stretch bg-[var(--border-hairline)]" />}
+            {g.finishes.map((f) => (
+              <FinishTile key={f} finish={f} />
+            ))}
+          </React.Fragment>
         ))}
       </RadioPrimitive.Root>
     );
   }
   return (
-    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="grid grid-cols-3 gap-1.5">
-      {FINISHES.map((f) => (
-        <FinishTile key={f} finish={f} />
+    <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-3">
+      {FINISH_GROUPS.map((g) => (
+        <div key={g.label} role="group" aria-label={g.label} className="flex flex-col gap-1">
+          <span className="px-1.5 text-caption text-subtle">{g.label}</span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {g.finishes.map((f) => (
+              <FinishTile key={f} finish={f} />
+            ))}
+          </div>
+        </div>
       ))}
     </RadioPrimitive.Root>
   );
