@@ -18,6 +18,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
+import { holoPrintFiles } from "@/lib/holo-print";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
@@ -264,7 +265,38 @@ function ExportTool() {
       <Button variant="secondary" size="sm" disabled title="Downloads arrive in a later round">
         <DownloadSimpleIcon /> Download (coming soon)
       </Button>
+      <HoloPrintExport />
       <HqExport />
+    </div>
+  );
+}
+
+/** Holo finish only: the two files a print shop needs for holographic vinyl. */
+function HoloPrintExport() {
+  const finish = useEditor((s) => s.finish);
+  const artSrc = useEditor((s) => s.artSrc);
+  const [busy, setBusy] = React.useState(false);
+  if (finish !== "holo") return null;
+  const run = async () => {
+    setBusy(true);
+    try {
+      const { colour, whiteInk } = await holoPrintFiles(artSrc);
+      downloadBlob(colour, "stickaah-holo-colour.png");
+      setTimeout(() => downloadBlob(whiteInk, "stickaah-holo-white-ink.png"), 400);
+    } catch (e) {
+      console.error("Holo print files failed", e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+      <Button variant="secondary" size="sm" disabled={busy} onClick={run}>
+        <DownloadSimpleIcon /> Holo vinyl print files
+      </Button>
+      <p className="text-caption text-subtle">
+        Colour artwork plus a white-ink mask (black = white ink). Print shops put white under the dark inks so they stay solid; the rest shows the holographic film.
+      </p>
     </div>
   );
 }

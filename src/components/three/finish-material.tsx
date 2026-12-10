@@ -153,16 +153,16 @@ function proceduralProps(
     case "matte":
       return { roughness: 0.9, normalMap: tiled(maps.grain, 3), normalScale: new THREE.Vector2(0.15, 0.15) };
     case "holo":
-      // Whole image becomes foil (Tejas, 9 Dec). Done in the shader so the
-      // rainbow shifts as the sticker tilts.
+      // Whole sheet is holographic film (Tejas, 9-10 Dec); see HOLO_FILM_GLSL.
       return {
-        metalness: 0.6,
-        roughness: 0.22,
-        envMapIntensity: 1.3,
+        // Silver film under see-through ink: metal tinted by the art
+        metalness: 0.85,
+        roughness: 0.16,
+        envMapIntensity: 1.1,
         clearcoat: 1,
-        clearcoatRoughness: 0.05,
+        clearcoatRoughness: 0.04,
         onBeforeCompile: holoShader,
-        customProgramCacheKey: () => "holo-v3",
+        customProgramCacheKey: () => "holo-film-v1",
       } as Partial<THREE.MeshPhysicalMaterialParameters>;
     case "glitter":
       return {
@@ -274,28 +274,71 @@ function proceduralProps(
 
 const HOLO_GLSL = /* glsl */ `
 #include <normal_fragment_maps>
+`;
+
+/**
+ * Holographic film, built the way the real thing works (Tejas, 10 Dec):
+ * a silver film embossed with a microscopic diffraction grating, printed
+ * with see-through inks. The grating splits each light into its spectrum,
+ * so the colour at a point depends on where the light is, where you look
+ * from and which way the grating runs there. White areas show the pure
+ * rainbow; inks tint it; dark inks hide it.
+ *   λ = d · |(L + V) · g| / m     (grating equation, orders m = 1, 2)
+ * The grating direction swirls slowly across the sheet with fine random
+ * micro-cells, like rainbow holo vinyl (no big triangle facets).
+ */
+const HOLO_FILM_GLSL = /* glsl */ `
 {
-  // Full-image foil: the art itself is the foil. Its own light and dark
-  // decide where each colour of the rainbow sits, so the foil follows the
-  // shapes and shading of the image; tilting shifts the whole spectrum.
-  vec3 base = diffuseColor.rgb;
-  float L = dot(base, vec3(0.299, 0.587, 0.114));
   vec3 V = normalize(vViewPosition);
-  float facing = dot(normal, V);
-  vec2 huv = vMapUv;
-  // Fine diffraction grain, far smaller than the art's detail
-  float grain = fract(sin(dot(floor(huv * 1400.0), vec2(12.9898, 78.233))) * 43758.5453);
-  float phase = L * 2.2 + facing * 1.5 + normal.x * 1.3 + normal.y * 0.9 + (huv.x * 0.6 + huv.y * 0.3) + grain * 0.05;
-  vec3 rb = clamp(abs(mod(fract(phase) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
-  // Foil brightness follows the art's tones; deep shadows stay dark
-  vec3 foil = mix(vec3(0.9), rb, 0.65) * (0.38 + 0.8 * smoothstep(0.02, 0.9, L));
-  // A little of the art's own colour so the image still reads
-  vec3 tinted = mix(foil, foil * base * 1.6, 0.25);
-  diffuseColor.rgb = clamp(tinted, 0.0, 1.0);
+  vec3 N = normal;
+  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+  vec2 dux = dFdx(vMapUv), duy = dFdy(vMapUv);
+  vec3 T = dpx * duy.y - dpy * dux.y;
+  T = normalize(T - N * dot(N, T) + vec3(1e-6));
+  vec3 B = cross(N, T);
+  vec2 uv = vMapUv;
+  // Slow swirl of grating directions plus fine micro-cells
+  float swirl = sin(uv.x * 5.3 + sin(uv.y * 3.7) * 1.9) * 1.4 + cos(uv.y * 4.6 - uv.x * 2.9) * 1.2;
+  vec2 cell = floor(uv * 520.0);
+  float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+  float ang = swirl + (rnd - 0.5) * 0.14;
+  vec3 g = T * cos(ang) + B * sin(ang);
+  vec3 gp = cross(N, g);
+  const float d = 1.55; // grating period, micrometres
+  vec3 lights[6];
+  lights[0] = vec3(-0.29, 0.29, 0.91);
+  lights[1] = vec3(0.0, 0.93, 0.37);
+  lights[2] = vec3(-0.93, 0.0, 0.37);
+  lights[3] = vec3(0.93, 0.0, 0.37);
+  lights[4] = vec3(0.0, -0.8, 0.6);
+  lights[5] = vec3(0.35, 0.55, 0.76);
+  vec3 spec = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    vec3 Li = normalize((viewMatrix * vec4(lights[i], 0.0)).xyz);
+    if (dot(Li, N) <= 0.0) continue;
+    vec3 Hs = Li + V;
+    float sAlong = abs(dot(Hs, g));
+    float sAcross = dot(Hs, gp);
+    float spread = exp(-sAcross * sAcross / 0.09);
+    for (int m = 1; m <= 2; m++) {
+      float l = d * sAlong / float(m) * 1000.0;
+      vec3 c = vec3(
+        exp(-pow((l - 605.0) / 48.0, 2.0)) + 0.3 * exp(-pow((l - 425.0) / 28.0, 2.0)),
+        exp(-pow((l - 540.0) / 45.0, 2.0)),
+        exp(-pow((l - 455.0) / 35.0, 2.0)));
+      spec += c * spread / float(m);
+    }
+  }
+  // Inks are filters over the foil
+  vec3 ink = diffuseColor.rgb;
+  outgoingLight += spec * ink * 0.5;
 }
+#include <opaque_fragment>
 `;
 
 /** Patches MeshPhysicalMaterial with the holo foil layer stack. */
 function holoShader(shader: THREE.WebGLProgramParametersWithUniforms) {
-  shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", HOLO_GLSL);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <normal_fragment_maps>", HOLO_GLSL)
+    .replace("#include <opaque_fragment>", HOLO_FILM_GLSL);
 }
