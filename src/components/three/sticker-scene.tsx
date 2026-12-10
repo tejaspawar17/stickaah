@@ -15,7 +15,8 @@ import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { comicRecipe, crumpledRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
+import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
+import { drawStamp } from "@/lib/stamp-recipe";
 import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
 import {
   BAKED_FINISHES,
@@ -95,6 +96,7 @@ const ART_SHEEN: Finish[] = ["flock", "fleece", "satin", "mesh", "knit"];
 function useStickerTexture(borderMm: number, finish: Finish) {
   const artSrc = useEditor((s) => s.artSrc);
   const stamp = finish === "stamp";
+  const stampStyle = useEditor((s) => s.stampStyle);
   const [state] = React.useState(() => {
     const canvas = document.createElement("canvas");
     const tex = new THREE.CanvasTexture(canvas);
@@ -118,8 +120,9 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         set?.displace ? loadImage(set.displace.src) : null,
       ]);
       if (cancelled) return;
-      const layout = drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
-      if (finish === "stamp") stampRecipe(state.canvas, layout);
+      const layout = stamp
+        ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
+        : drawSticker(state.canvas, { borderMm, scale: 3, art });
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
           loadImage("/textures/comic/fibre.png"),
@@ -184,7 +187,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, stamp, finish, state, artSrc]);
+  }, [borderMm, stamp, stampStyle, finish, state, artSrc]);
   return { texture: state.tex, aspect, surface, puff };
 }
 

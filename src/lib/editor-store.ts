@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
+import type { StampStyle } from "@/lib/stamp-recipe";
 
 /**
  * Editor state for the three-moment flow:
@@ -44,6 +45,8 @@ type EditorState = {
   artSrc: string;
   artName: string;
   showArtwork: boolean;
+  stampStyle: StampStyle;
+  setStampStyle: (style: StampStyle) => void;
   setView: (view: View) => void;
   setFinish: (finish: Finish) => void;
   setBorderMm: (mm: number) => void;
@@ -64,6 +67,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   artSrc: SAMPLE_ART_SRC,
   artName: "Sample: duck",
   showArtwork: false,
+  stampStyle: "engraved",
+  setStampStyle: (stampStyle) => set({ stampStyle }),
   setView: (view) => set({ view }),
   setFinish: (finish) => set({ finish }),
   setBorderMm: (borderMm) => set({ borderMm }),

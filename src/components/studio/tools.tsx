@@ -19,6 +19,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
 import { holoPrintFiles } from "@/lib/holo-print";
+import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
@@ -164,6 +165,7 @@ function FinishTool({ compact }: { compact?: boolean }) {
     );
   }
   return (
+    <div className="flex flex-col gap-3">
     <RadioPrimitive.Root aria-label="Finish" value={finish} onValueChange={(v) => setFinish(v as Finish)} className="flex flex-col gap-3">
       {FINISH_GROUPS.map((g) => (
         <div key={g.label} role="group" aria-label={g.label} className="flex flex-col gap-1">
@@ -176,6 +178,30 @@ function FinishTool({ compact }: { compact?: boolean }) {
         </div>
       ))}
     </RadioPrimitive.Root>
+    {finish === "stamp" && <StampStyleControl />}
+    </div>
+  );
+}
+
+/** Stamp only: which print process the stamp is printed with. */
+function StampStyleControl() {
+  const style = useEditor((s) => s.stampStyle);
+  const setStyle = useEditor((s) => s.setStampStyle);
+  return (
+    <div role="group" aria-label="Stamp print" className="flex flex-col gap-1 border-t border-[var(--border-hairline)] pt-3">
+      <span className="px-1.5 text-caption text-subtle">Stamp print</span>
+      <RadioPrimitive.Root aria-label="Stamp print" value={style} onValueChange={(v) => setStyle(v as StampStyle)} className="grid grid-cols-2 gap-1.5">
+        {STAMP_STYLES.map((s) => (
+          <RadioPrimitive.Item
+            key={s}
+            value={s}
+            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-footnote text-muted transition-colors outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]"
+          >
+            {STAMP_STYLE_LABEL[s]}
+          </RadioPrimitive.Item>
+        ))}
+      </RadioPrimitive.Root>
+    </div>
   );
 }
 
