@@ -14,6 +14,8 @@ export type TextureSet = {
   /** Physical maps for the 3D material. */
   normal?: { src: string; tile: number; scale: number };
   roughness?: { src: string; tile: number };
+  /** Ambient occlusion baked in Blender: darkens pores, creases and fibre roots. */
+  ao?: { src: string; tile: number; intensity: number };
 };
 
 export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
@@ -38,6 +40,17 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
   },
   matte: {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.2 },
+  },
+  // Baked in Blender (Cycles) on Tejas's PC, 10 Dec: public/textures/bakes
+  foam: {
+    normal: { src: "/textures/bakes/foam_normal.jpg", tile: 2.5, scale: 1 },
+    ao: { src: "/textures/bakes/foam_shade.jpg", tile: 2.5, intensity: 1 },
+  },
+  foil: {
+    normal: { src: "/textures/bakes/foil_normal.jpg", tile: 1.3, scale: 0.35 },
+  },
+  satin: {
+    normal: { src: "/textures/fabric/satin_nor.jpg", tile: 5, scale: 0.8 },
   },
 };
 

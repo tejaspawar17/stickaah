@@ -206,7 +206,7 @@ function pattern(kind: SurfaceKind, w: number): Pattern {
     };
   }
   // Knit jersey: columns of V-shaped loops, with a light heather thread
-  const pitch = Math.max(8, w / 90);
+  const pitch = Math.max(10, w / 52);
   return {
     pitch,
     strength: 2.6,
@@ -233,13 +233,55 @@ function pattern(kind: SurfaceKind, w: number): Pattern {
  * threads into the colour, and returns a matching normal map of the same
  * size. A rim along the cut line stays solid so the outline reads clean.
  */
-export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind) {
+/**
+ * A tile baked in Blender (Cycles): its height and its ambient-occlusion
+ * shade, sampled across the sticker. `cells` is how many stitches or mesh
+ * cells the tile holds across, so it lines up with the pattern's pitch.
+ */
+export type BakedTile = { height: ImageData; shade: ImageData; cells: number; holeBelow?: number };
+
+function tileReader(img: ImageData) {
+  const { width: tw, height: th, data } = img;
+  return (u: number, v: number) => {
+    const x = ((Math.floor(u * tw) % tw) + tw) % tw;
+    const y = ((Math.floor(v * th) % th) + th) % th;
+    return data[(y * tw + x) * 4] / 255;
+  };
+}
+
+function bakedPattern(base: Pattern, tile: BakedTile): Pattern {
+  const hAt = tileReader(tile.height), sAt = tileReader(tile.shade);
+  const size = base.pitch * tile.cells;
+  return {
+    pitch: base.pitch,
+    strength: base.strength * 1.6,
+    at: (x, y) => {
+      const u = x / size, v = y / size;
+      const h = hAt(u, v);
+      // The Blender shade is AO under a white sky: keep its contrast, lift it a little
+      const ao = 0.35 + 0.75 * sAt(u, v);
+      return { h, hole: tile.holeBelow !== undefined && h < tile.holeBelow, shade: Math.min(1.1, ao) };
+    },
+  };
+}
+
+/** Reads an image's pixels, for baked tiles. */
+export function imageData(img: HTMLImageElement) {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  x.drawImage(img, 0, 0);
+  return x.getImageData(0, 0, c.width, c.height);
+}
+
+export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
   const px = img.data;
-  const p = pattern(kind, w);
+  const p = tile ? bakedPattern(pattern(kind, w), tile) : pattern(kind, w);
   // A solid band along the cut keeps the outline crisp (about 3 holes wide)
   const rim = p.pitch * (kind === "perforated" ? 3 : 1.6);
   const alphaAt = (x: number, y: number) => {

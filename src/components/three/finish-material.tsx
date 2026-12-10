@@ -31,7 +31,7 @@ function makeMaps() {
   };
 }
 
-export type Scans = { normal?: THREE.Texture; normalScale?: number; roughness?: THREE.Texture };
+export type Scans = { normal?: THREE.Texture; normalScale?: number; roughness?: THREE.Texture; ao?: THREE.Texture; aoIntensity?: number };
 
 /** Loads the scanned normal and roughness maps for a finish, if present. */
 export function useScanMaps(finish: Finish): Scans {
@@ -53,8 +53,9 @@ export function useScanMaps(finish: Finish): Scans {
     Promise.all([
       set?.normal ? load(set.normal.src, set.normal.tile) : undefined,
       set?.roughness ? load(set.roughness.src, set.roughness.tile) : undefined,
-    ]).then(([normal, roughness]) => {
-      if (!cancelled) setScans({ normal, normalScale: set?.normal?.scale, roughness });
+      set?.ao ? load(set.ao.src, set.ao.tile) : undefined,
+    ]).then(([normal, roughness, ao]) => {
+      if (!cancelled) setScans({ normal, normalScale: set?.normal?.scale, roughness, ao, aoIntensity: set?.ao?.intensity });
     });
     return () => {
       cancelled = true;
@@ -97,6 +98,10 @@ export function finishProps(
     base.normalScale = new THREE.Vector2(s, s);
   }
   if (scans.roughness) base.roughnessMap = scans.roughness;
+  if (scans.ao) {
+    base.aoMap = scans.ao;
+    base.aoMapIntensity = scans.aoIntensity ?? 1;
+  }
   return base;
 }
 

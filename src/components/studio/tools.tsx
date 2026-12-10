@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
+import { downloadBlob, useHq } from "@/lib/hq-render";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
@@ -260,9 +261,51 @@ function ExportTool() {
           </RadioPrimitive.Item>
         ))}
       </RadioPrimitive.Root>
-      <Button variant="primary" size="sm" disabled title="Downloads arrive in a later round">
+      <Button variant="secondary" size="sm" disabled title="Downloads arrive in a later round">
         <DownloadSimpleIcon /> Download (coming soon)
       </Button>
+      <HqExport />
+    </div>
+  );
+}
+
+/**
+ * High quality image: the current view, path traced in the browser like a
+ * Blender (Cycles) render. Takes a few seconds; the live view pauses meanwhile.
+ */
+function HqExport() {
+  const render = useHq((s) => s.render);
+  const finish = useEditor((s) => s.finish);
+  const [progress, setProgress] = React.useState<number | null>(null);
+  const [error, setError] = React.useState(false);
+  const run = async () => {
+    if (!render) return;
+    setError(false);
+    setProgress(0);
+    try {
+      const blob = await render(240, setProgress);
+      if (blob) downloadBlob(blob, `stickaah-${finish}-hq.png`);
+      else setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setProgress(null);
+    }
+  };
+  const busy = progress !== null;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+      <Button variant="primary" size="sm" disabled={!render || busy} onClick={run}>
+        <DownloadSimpleIcon /> {busy ? `Rendering ${Math.round((progress ?? 0) * 100)}%` : "High quality image"}
+      </Button>
+      {busy && (
+        <div className="h-1 overflow-hidden rounded-full bg-surface-field" aria-hidden>
+          <div className="h-full bg-[var(--chip-selected-ring)] transition-[width]" style={{ width: `${(progress ?? 0) * 100}%` }} />
+        </div>
+      )}
+      <p className="text-caption text-subtle">
+        {error ? "That render failed. Try again, or try another finish." : "Renders this view with real light bounces, like Blender. Takes a few seconds."}
+      </p>
     </div>
   );
 }
