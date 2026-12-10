@@ -9,6 +9,8 @@
  */
 export const HOLO_FILMS = ["rainbow", "sparkle", "shattered", "spun"] as const;
 export type HoloFilm = (typeof HOLO_FILMS)[number];
+/** Films offered in the picker (Tejas, 10 Dec). Sparkle and Spun stay in code. */
+export const HOLO_FILMS_SHOWN: readonly HoloFilm[] = ["rainbow", "shattered"];
 export const HOLO_FILM_LABEL: Record<HoloFilm, string> = {
   rainbow: "Rainbow",
   sparkle: "Sparkle",

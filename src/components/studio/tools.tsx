@@ -18,7 +18,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
-import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
+import { HOLO_FILMS_SHOWN, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
@@ -198,7 +198,7 @@ function HoloControls() {
       <div role="group" aria-label="Holo film" className="flex flex-col gap-1">
         <span className="px-1.5 text-caption text-subtle">Holo film</span>
         <RadioPrimitive.Root aria-label="Holo film" value={film} onValueChange={(v) => setFilm(v as HoloFilm)} className="grid grid-cols-2 gap-1.5">
-          {HOLO_FILMS.map((f) => (
+          {HOLO_FILMS_SHOWN.map((f) => (
             <RadioPrimitive.Item key={f} value={f} className={OPTION_ITEM}>
               {HOLO_FILM_LABEL[f]}
             </RadioPrimitive.Item>
