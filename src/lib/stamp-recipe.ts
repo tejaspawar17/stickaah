@@ -64,8 +64,8 @@ export function drawStamp(
   ctx.globalCompositeOperation = "source-over";
 
   // Printed window
-  // Engraved lines run right up to the perforations; other styles keep a paper margin
-  const m = style === "engraved" ? 0 : 20;
+  // Paper margin inside the perforations on every side (Tejas, 10 Dec)
+  const m = 20;
   const win: Rect = { x: m, y: m, w: SW - m * 2, h: SH - m * 2 };
   const px: Rect = {
     x: Math.round((win.x + PAD) * scale),
@@ -76,7 +76,7 @@ export function drawStamp(
   const accent = printWindow(canvas, px, art, style);
 
   ctx.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
-  if (style === "engraved") captions(ctx, { x: 18, y: 18, w: SW - 36, h: SH - 36 });
+  if (style === "engraved") captions(ctx, win);
   if (style === "riso") risoCaptions(canvas, win, scale, accent ?? "#ff6c2f");
   postmark(canvas, scale, style === "riso" ? 58 : 0);
   return { pad: PAD, scale, window: px };
