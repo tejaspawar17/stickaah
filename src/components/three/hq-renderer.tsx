@@ -37,18 +37,23 @@ export function HqRenderer() {
         pt.tiles.set(2, 2);
         pt.textureSize.set(2048, 2048);
         await pt.setSceneAsync(scene, camera);
-        let blob: Blob | null = null;
-        while (pt.samples < samples) {
+        const started = performance.now();
+        let guard = 0;
+        while (pt.samples < samples && guard++ < samples * 8) {
           pt.renderSample();
           onProgress(Math.min(1, pt.samples / samples));
-          if (pt.samples >= samples) {
-            // Read the canvas in the same task as the last sample
-            blob = await new Promise<Blob | null>((r) => gl.domElement.toBlob(r, "image/png"));
-            break;
-          }
+          if (pt.samples >= samples || performance.now() - started > 90_000) break;
           await frame();
         }
-        return blob;
+        // Copy the canvas in the same task as the last sample, before the
+        // browser clears the WebGL drawing buffer
+        pt.renderSample();
+        const src = gl.domElement;
+        const out = document.createElement("canvas");
+        out.width = src.width;
+        out.height = src.height;
+        out.getContext("2d")!.drawImage(src, 0, 0);
+        return await new Promise<Blob | null>((r) => out.toBlob(r, "image/png"));
       } finally {
         pt.dispose();
         hidden.forEach((o) => (o.visible = true));

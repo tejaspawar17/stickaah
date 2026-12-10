@@ -286,7 +286,8 @@ function HqExport() {
       const blob = await render(240, setProgress);
       if (blob) downloadBlob(blob, `stickaah-${finish}-hq.png`);
       else setError(true);
-    } catch {
+    } catch (e) {
+      console.error("High quality render failed", e);
       setError(true);
     } finally {
       setProgress(null);
