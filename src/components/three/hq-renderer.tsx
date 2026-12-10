@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useThree } from "@react-three/fiber";
+import { ShaderChunk } from "three";
 import { useHq } from "@/lib/hq-render";
 
 // A timer rather than an animation frame, so the render keeps going in a background tab
@@ -21,6 +22,10 @@ export function HqRenderer() {
 
   React.useEffect(() => {
     register(async (samples, onProgress) => {
+      // The path tracer still includes a shader chunk that newer three removed.
+      // Its cube-to-flat step never calls anything from it, so an empty one is enough.
+      const chunks = ShaderChunk as unknown as Record<string, string>;
+      chunks.cube_uv_reflection_fragment ??= "";
       const { WebGLPathTracer } = await import("three-gpu-pathtracer");
       setFrameloop("never");
       await frame();
