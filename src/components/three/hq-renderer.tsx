@@ -4,7 +4,8 @@ import * as React from "react";
 import { useThree } from "@react-three/fiber";
 import { useHq } from "@/lib/hq-render";
 
-const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+// A timer rather than an animation frame, so the render keeps going in a background tab
+const frame = () => new Promise((r) => setTimeout(r, 0));
 
 /**
  * Lives inside the 3D canvas. When asked, it pauses the live loop, path
