@@ -23,6 +23,9 @@ import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-re
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
+import { drawSticker, borderUnits } from "@/lib/sticker-art";
+import { cutLineSvg } from "@/lib/die-cut";
+import { loadImage } from "@/lib/finish-textures";
 import { FloatingWindow } from "./floating-window";
 
 /*
@@ -308,6 +311,30 @@ const FORMATS = [
   ["story", "Instagram story", "1080 × 1920"],
 ] as const;
 
+/** Cut line SVG: the same smooth outline the white border uses, in mm. */
+function CutSvgExport() {
+  const { artSrc, borderMm, smoothing, finish } = useEditor();
+  const [busy, setBusy] = React.useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const art = await loadImage(artSrc);
+      if (!art) return;
+      const layout = drawSticker(document.createElement("canvas"), { borderMm, scale: 1, art, smoothing });
+      if (!layout.cut?.length) return;
+      const svg = cutLineSvg(layout.cut, borderUnits(1));
+      downloadBlob(new Blob([svg], { type: "image/svg+xml" }), "stickaah-cut-line.svg");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button variant="secondary" size="sm" disabled={busy || finish === "stamp"} onClick={run} title={finish === "stamp" ? "Stamps use their perforated edge" : undefined}>
+      <DownloadSimpleIcon /> {busy ? "Tracing…" : "Download cut line SVG"}
+    </Button>
+  );
+}
+
 function ExportTool() {
   const [format, setFormat] = React.useState("png");
   return (
@@ -324,9 +351,13 @@ function ExportTool() {
           </RadioPrimitive.Item>
         ))}
       </RadioPrimitive.Root>
-      <Button variant="secondary" size="sm" disabled title="Downloads arrive in a later round">
-        <DownloadSimpleIcon /> Download (coming soon)
-      </Button>
+      {format === "svg" ? (
+        <CutSvgExport />
+      ) : (
+        <Button variant="secondary" size="sm" disabled title="Downloads arrive in a later round">
+          <DownloadSimpleIcon /> Download (coming soon)
+        </Button>
+      )}
       <HoloPrintExport />
       <HqExport />
     </div>

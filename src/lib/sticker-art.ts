@@ -2,6 +2,8 @@
  * The sample sticker, drawn with Canvas 2D so the same art feeds both the
  * flat Artwork window and the 3D texture.
  */
+import { dieCutOutline, outlinePath, type Pt } from "./die-cut";
+
 export const STICKER_W = 400;
 export const STICKER_H = 354;
 /** Sample art: Tejas's duck, cut out of its blue background. */
@@ -18,6 +20,9 @@ function cssVar(name: string, fallback: string) {
 }
 
 /** Pixels of white border in sticker units for a border width in mm. */
+/** Cut outline from the last die-cut sticker drawn (sticker units). */
+export let lastCutLoops: Pt[][] = [];
+
 export const borderUnits = (mm: number) => mm * 2.4;
 
 export function drawSticker(
@@ -27,7 +32,8 @@ export function drawSticker(
     scale = 4,
     stamp = false,
     art = null,
-  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null },
+    smoothing = 60,
+  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null; smoothing?: number },
 ) {
   const pad = 40;
   canvas.width = (STICKER_W + pad * 2) * scale;
@@ -74,8 +80,8 @@ export function drawSticker(
   }
 
   if (art) {
-    const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
-    return { pad, scale, artRect, border: borderUnits(borderMm) };
+    const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale, smoothing / 100);
+    return { pad, scale, artRect, border: borderUnits(borderMm), cut: artRect.loops };
   }
 
   // Die-cut white border
@@ -222,6 +228,7 @@ function drawDieCut(
   paper: string,
   border: number,
   scale: number,
+  smooth: number,
 ) {
   // Fit the art inside the sticker box, leaving room for the border
   const room = border + 2;
@@ -239,51 +246,47 @@ function drawDieCut(
   s.fillStyle = paper;
   s.fillRect(0, 0, sil.width, sil.height);
 
-  // Smooth die-cut: grow the silhouette a little past the border, blur it,
-  // then cut at half strength. Like a cutting plotter's path, this rounds
-  // off jagged edges, fills small notches and drops stray specks.
-  const W = Math.ceil((STICKER_W + 80) * scale), H = Math.ceil((STICKER_H + 80) * scale);
+  // Smooth die-cut path (src/lib/die-cut.ts): even offset, arcs across
+  // notches, smoothed curve. Worked out at 2 cells per sticker unit.
+  // The grid margin must fit the grown shape (border + arc radius) or the
+  // arcs get clipped at the grid edge.
+  const CELLS = 2, M = Math.ceil(border * (1.3 + 3.5 * smooth)) + 8;
+  const gw = Math.ceil((STICKER_W + M * 2) * CELLS), gh = Math.ceil((STICKER_H + M * 2) * CELLS);
+  const g = document.createElement("canvas");
+  g.width = gw;
+  g.height = gh;
+  const gc = g.getContext("2d", { willReadFrequently: true })!;
+  gc.drawImage(art, (x + M) * CELLS, (y + M) * CELLS, w * CELLS, h * CELLS);
+  const gd = gc.getImageData(0, 0, gw, gh).data;
+  const alpha = new Uint8Array(gw * gh);
+  for (let i = 0; i < gw * gh; i++) alpha[i] = gd[i * 4 + 3];
+  const loops = dieCutOutline(alpha, gw, gh, { cell: 1 / CELLS, border, smooth });
+  // back to sticker units
+  for (const l of loops) for (const p of l) { p.x -= M; p.y -= M; }
+
+  // Lay the border down with a hard edge: the 3D sticker uses alpha
+  // testing, and soft edge pixels would pick up dark fringes.
+  const T = ctx.getTransform();
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
   const m = document.createElement("canvas");
-  m.width = W;
-  m.height = H;
+  m.width = cw;
+  m.height = ch;
   const mc = m.getContext("2d", { willReadFrequently: true })!;
-  const ox = (x + 40) * scale, oy = (y + 40) * scale;
-  const grow = border * 1.25 * scale;
-  const steps = 48;
-  for (const f of [1, 0.66, 0.33]) {
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      mc.drawImage(sil, ox + Math.cos(a) * grow * f, oy + Math.sin(a) * grow * f);
-    }
-  }
-  mc.drawImage(sil, ox, oy);
-  const blurred = document.createElement("canvas");
-  blurred.width = W;
-  blurred.height = H;
-  const bc = blurred.getContext("2d", { willReadFrequently: true })!;
-  bc.filter = `blur(${Math.max(2, border * 0.45 * scale)}px)`;
-  bc.drawImage(m, 0, 0);
-  const img = bc.getImageData(0, 0, W, H);
+  mc.setTransform(T);
+  mc.fillStyle = paper;
+  mc.fill(outlinePath(loops));
+  const img = mc.getImageData(0, 0, cw, ch);
   const d = img.data;
-  for (let i = 3; i < d.length; i += 4) {
-    // Cut at ~55% so the border ends up close to the chosen width
-    // Hard cut: the 3D sticker uses alpha testing, and soft edge pixels
-    // would pick up dark fringes from the transparent area
-    d[i] = d[i] > 140 ? 255 : 0;
-    d[i - 3] = d[i - 2] = d[i - 1] = 255;
-  }
-  bc.putImageData(img, 0, 0);
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 127 ? 255 : 0;
+  mc.putImageData(img, 0, 0);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // tint the mask to paper colour and lay it down
-  bc.globalCompositeOperation = "source-in";
-  bc.fillStyle = paper;
-  bc.fillRect(0, 0, W, H);
-  ctx.drawImage(blurred, 0, 0);
+  ctx.drawImage(m, 0, 0);
   ctx.restore();
+  lastCutLoops = loops;
   ctx.drawImage(sil, x, y, w, h);
   ctx.drawImage(art, x, y, w, h);
-  return { x, y, w, h };
+  return { x, y, w, h, loops };
 }
 
 export type StickerLayout = ReturnType<typeof drawSticker>;

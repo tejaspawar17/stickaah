@@ -99,6 +99,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const artSrc = useEditor((s) => s.artSrc);
   const stamp = finish === "stamp";
   const stampStyle = useEditor((s) => s.stampStyle);
+  const smoothing = useEditor((s) => s.smoothing);
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
   React.useEffect(() => {
@@ -129,7 +130,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if (cancelled) return;
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
-        : drawSticker(state.canvas, { borderMm, scale: 3, art });
+        : drawSticker(state.canvas, { borderMm, scale: 3, art, smoothing });
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
           loadImage("/textures/comic/fibre.png"),
@@ -201,7 +202,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, stamp, stampStyle, holoWhite, finish, state, artSrc]);
+  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc]);
   return { texture: state.tex, aspect, surface, puff };
 }
 
