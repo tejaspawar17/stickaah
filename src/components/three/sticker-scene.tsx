@@ -121,7 +121,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       ]);
       if (cancelled) return;
       const layout = stamp
-        ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
+        ? drawStamp(state.canvas, { art, style: stampStyle, scale: stampStyle === "engraved" ? 4 : 3 })
         : drawSticker(state.canvas, { borderMm, scale: 3, art });
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([

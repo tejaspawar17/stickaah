@@ -76,7 +76,8 @@ export function drawStamp(
 
   ctx.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
   if (style === "engraved") captions(ctx, win);
-  postmark(canvas, scale);
+  if (style === "riso") risoCaptions(canvas, win, scale);
+  postmark(canvas, scale, style === "riso" ? 58 : 0);
   return { pad: PAD, scale, window: px };
 }
 
@@ -98,7 +99,7 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const img = ctx.getImageData(r.x, r.y, r.w, r.h);
   const out = img.data;
-  const a = artPixels(art, r.w, r.h, style === "engraved" ? 0.02 : 0.1);
+  const a = artPixels(art, r.w, r.h, style === "engraved" ? 0.02 : style === "riso" ? 0.2 : 0.1);
   const [pr, pg, pb] = hex(PAPER);
   const n = r.w * r.h;
   // Art over paper, as luminance and colour
@@ -119,20 +120,43 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
   const W = r.w, H = r.h;
 
   if (style === "engraved") {
-    // One ink, wavy engraved lines: line weight follows the tone, and the
-    // lines bend a little with it, like a line engraving or flexo plate
+    // One ink, wavy engraved lines (like a line engraving or flexo plate):
+    //  - line weight follows the tone, and lines thin out to dashes in highlights
+    //  - lines bend with the tone, so the shapes read as relief
+    //  - a second, crossing set of lines builds up the darkest areas
+    //  - the art's outlines are cut in as thin solid strokes
     const [ir, ig, ib] = hex("#1f45b5");
-    const pitch = W / 70;
+    const pitch = W / 118;
+    // Soft tone (removes speckle) and edge strength from the art
+    const blurT = boxBlur(lum, W, H, Math.max(1, Math.round(pitch * 0.35)));
+    const edge = new Float32Array(n);
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const j = y * W + x;
+        const gx = blurT[j + 1] - blurT[j - 1], gy = blurT[j + W] - blurT[j - W];
+        edge[j] = Math.min(1, Math.hypot(gx, gy) * 9);
+      }
+    }
     for (let y = 0, j = 0; y < H; y++) {
       for (let x = 0; x < W; x++, j++) {
         const u = x / W, v = y / H;
-        const dark = Math.pow(1 - lum[j], 0.8);
-        const wave = Math.sin(u * 9.0 + v * 4.0) * 0.045 + Math.sin(u * 23.0 - v * 7.0) * 0.012 + Math.sin(v * 13 + u * 3) * 0.02;
-        const c = (v + wave + dark * 0.018) * H / pitch;
-        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2; // 0 at the line's centre
-        const weight = Math.min(0.92, 0.12 + dark * 0.95);
-        const edge = 1.2 / pitch;
-        const ink = Math.min(1, Math.max(0, (weight - d) / edge + 0.5));
+        const dark = Math.pow(1 - blurT[j], 0.9);
+        const wave = Math.sin(u * 9.0 + v * 4.0) * 0.04 + Math.sin(u * 23.0 - v * 7.0) * 0.01 + Math.sin(v * 13 + u * 3) * 0.018;
+        // Lines rise over light areas and sink in dark ones: a relief look
+        const c = (v + wave + dark * 0.012) * H / pitch;
+        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2;
+        const weight = 0.1 + dark * 0.9;
+        const aa = 1.1 / pitch;
+        let ink = Math.min(1, Math.max(0, (weight - d) / aa + 0.5));
+        // Cross lines in the shadows
+        if (dark > 0.55) {
+          const c2 = ((u * 0.8 - v) + wave * 0.6) * H / (pitch * 1.1);
+          const d2 = Math.abs((c2 - Math.floor(c2)) - 0.5) * 2;
+          const w2 = (dark - 0.55) * 1.6;
+          ink = Math.max(ink, Math.min(1, Math.max(0, (w2 - d2) / aa + 0.5)));
+        }
+        // Outlines
+        ink = Math.max(ink, Math.min(1, Math.max(0, (edge[j] - 0.35) * 2.2)));
         put(j, pr + (ir - pr) * ink, pg + (ig - pg) * ink, pb + (ib - pb) * ink);
       }
     }
@@ -163,9 +187,9 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
       }
     }
   } else if (style === "riso") {
-    // Two spot inks, blue for the darks and fluoro pink for the warm mids,
-    // grainy and slightly off register
-    // Second ink: the riso colour closest to the art's own main colour
+    // Laid out like a printed stamp: text bands on paper above and below,
+    // a picture panel flooded with blue, the art in a second ink on top.
+    // Grainy inks, slightly off register.
     const blue = hex("#0a5ec2");
     let sr = 0, sg = 0, sb = 0, sw = 0;
     for (let j = 0; j < n; j++) {
@@ -176,24 +200,28 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
     }
     const mean = sw ? [sr / sw, sg / sw, sb / sw] : [255, 80, 160];
     const RISO = ["#ffe800", "#ff6c2f", "#ff48b0", "#00a95c", "#9d7ad2"].map(hex);
-    const pink = RISO.reduce((best, c) =>
+    const second = RISO.reduce((best, c) =>
       (c[0] - mean[0]) ** 2 + (c[1] - mean[1]) ** 2 + (c[2] - mean[2]) ** 2 <
       (best[0] - mean[0]) ** 2 + (best[1] - mean[1]) ** 2 + (best[2] - mean[2]) ** 2 ? c : best);
-    const off = Math.round(W / 150);
+    const panel = { x0: 0, y0: Math.round(H * 0.16), x1: W, y1: Math.round(H * 0.84) };
+    const off = Math.round(W / 160);
     for (let y = 0, j = 0; y < H; y++) {
       for (let x = 0; x < W; x++, j++) {
-        const jj = Math.min(n - 1, j + off + off * W);
-        const darkA = Math.pow(1 - lum[j], 1.2) * 1.15;
-        const R = col[jj * 3], G = col[jj * 3 + 1], B = col[jj * 3 + 2];
-        const R2 = R / 255, G2 = G / 255, B2 = B / 255;
-        const warm = (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) + 0.25) * alpha[jj];
-        const g1 = Math.random(), g2 = Math.random();
-        const inkA = darkA > g1 * 0.9 + 0.05 ? 0.92 : 0;
-        const inkB = warm * 1.1 > g2 * 0.9 + 0.08 ? 0.85 : 0;
+        const inPanel = y >= panel.y0 && y < panel.y1;
         let r0 = pr, g0 = pg, b0 = pb;
-        // Inks multiply where they overlap
-        r0 *= 1 - inkA * (1 - blue[0] / 255); g0 *= 1 - inkA * (1 - blue[1] / 255); b0 *= 1 - inkA * (1 - blue[2] / 255);
-        r0 *= 1 - inkB * (1 - pink[0] / 255); g0 *= 1 - inkB * (1 - pink[1] / 255); b0 *= 1 - inkB * (1 - pink[2] / 255);
+        if (inPanel) {
+          const jj = Math.min(n - 1, j + off + off * W);
+          const t = alpha[jj];
+          const R2 = col[jj * 3] / 255, G2 = col[jj * 3 + 1] / 255, B2 = col[jj * 3 + 2] / 255;
+          const warm = (Math.max(R2, G2, B2) - Math.min(R2, G2, B2) + 0.35) * t;
+          const darkA = Math.pow(1 - lum[j], 1.3) * 1.2 * alpha[j];
+          // Blue flood behind the art, knocked out where the art is
+          const flood = 0.78 * (1 - Math.min(1, alpha[j] * 1.2));
+          const inkA = Math.max(darkA, flood) > Math.random() * 0.9 + 0.05 ? 0.92 : 0;
+          const inkB = warm * 1.15 > Math.random() * 0.85 + 0.08 ? 0.9 : 0;
+          r0 *= 1 - inkA * (1 - blue[0] / 255); g0 *= 1 - inkA * (1 - blue[1] / 255); b0 *= 1 - inkA * (1 - blue[2] / 255);
+          r0 *= 1 - inkB * (1 - second[0] / 255); g0 *= 1 - inkB * (1 - second[1] / 255); b0 *= 1 - inkB * (1 - second[2] / 255);
+        }
         put(j, r0, g0, b0);
       }
     }
@@ -231,13 +259,75 @@ function captions(ctx: CanvasRenderingContext2D, win: Rect) {
   ctx.restore();
 }
 
+/** Riso stamp text, in the paper bands above and below the picture, grainy blue. */
+function risoCaptions(canvas: HTMLCanvasElement, win: Rect, scale: number) {
+  const c = canvasOf(canvas.width, canvas.height);
+  const x = c.getContext("2d", { willReadFrequently: true })!;
+  x.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
+  x.fillStyle = "#0a5ec2";
+  const top = win.y, bot = win.y + win.h;
+  x.textBaseline = "alphabetic";
+  x.font = `700 17px Georgia, "Times New Roman", serif`;
+  x.textAlign = "left";
+  x.fillText("STICKAAH", win.x + 2, top + 22);
+  x.font = `400 8.5px Georgia, "Times New Roman", serif`;
+  x.fillText("PEEL · STICK · BOMB", win.x + 2, top + 34);
+  x.textAlign = "right";
+  x.font = `400 30px Georgia, "Times New Roman", serif`;
+  x.fillText("2026", win.x + win.w - 2, top + 32);
+  x.textAlign = "left";
+  x.font = `700 14px Georgia, "Times New Roman", serif`;
+  x.fillText("STICKAAH POST", win.x + 2, bot - 18);
+  x.font = `400 8.5px Georgia, "Times New Roman", serif`;
+  x.fillText("RISO EDITION · 2026", win.x + 2, bot - 7);
+  x.textAlign = "right";
+  x.font = `400 30px Georgia, "Times New Roman", serif`;
+  const ct = "ct";
+  x.font = `400 11px Georgia, serif`;
+  const ctW = x.measureText(ct).width;
+  x.fillText(ct, win.x + win.w - 2, bot - 7);
+  x.font = `400 30px Georgia, "Times New Roman", serif`;
+  x.fillText("50", win.x + win.w - 4 - ctW, bot - 7);
+  // Riso grain in the type
+  const img = x.getImageData(0, 0, c.width, c.height);
+  for (let i = 3; i < img.data.length; i += 4) if (img.data[i] && Math.random() < 0.2) img.data[i] = 0;
+  x.putImageData(img, 0, 0);
+  const ctx = canvas.getContext("2d")!;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(c, 0, 0);
+  ctx.restore();
+}
+
+function boxBlur(src: Float32Array, w: number, h: number, r: number) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let acc = 0;
+    for (let x = -r; x <= r; x++) acc += src[y * w + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = acc / (2 * r + 1);
+      acc += src[y * w + Math.min(w - 1, x + r + 1)] - src[y * w + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc / (2 * r + 1);
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+
 /** Round cancellation postmark over the bottom-right corner, in dark ink. */
-function postmark(canvas: HTMLCanvasElement, scale: number) {
+function postmark(canvas: HTMLCanvasElement, scale: number, lift = 0) {
   const W = canvas.width, H = canvas.height;
   const c = canvasOf(W, H);
   const x = c.getContext("2d", { willReadFrequently: true })!;
   x.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
-  const cx = SW - 74, cy = SH - 72, R = 56;
+  const cx = SW - 74, cy = SH - 72 - lift, R = 56;
   x.strokeStyle = x.fillStyle = "#14182a";
   x.lineWidth = 2.6;
   x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
