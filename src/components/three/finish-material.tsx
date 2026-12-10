@@ -162,7 +162,7 @@ function proceduralProps(
         clearcoat: 1,
         clearcoatRoughness: 0.04,
         onBeforeCompile: holoShader,
-        customProgramCacheKey: () => "holo-film-v1",
+        customProgramCacheKey: () => "holo-film-v2",
       } as Partial<THREE.MeshPhysicalMaterialParameters>;
     case "glitter":
       return {
@@ -297,11 +297,38 @@ const HOLO_FILM_GLSL = /* glsl */ `
   T = normalize(T - N * dot(N, T) + vec3(1e-6));
   vec3 B = cross(N, T);
   vec2 uv = vMapUv;
-  // Slow swirl of grating directions plus fine micro-cells
-  float swirl = sin(uv.x * 5.3 + sin(uv.y * 3.7) * 1.9) * 1.4 + cos(uv.y * 4.6 - uv.x * 2.9) * 1.2;
-  vec2 cell = floor(uv * 520.0);
-  float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-  float ang = swirl + (rnd - 0.5) * 0.14;
+  float ang;
+  float tight = 0.09; // how far off the plane of diffraction light still shows
+  if (uHoloFilm == 1) {
+    // Sparkle: tiny flakes, each with its own grating direction
+    vec2 cell = floor(uv * 260.0);
+    float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    ang = rnd * 6.2832;
+    tight = 0.03;
+  } else if (uHoloFilm == 2) {
+    // Shattered glass: irregular shards (Voronoi cells), one direction each
+    vec2 p = uv * 14.0;
+    vec2 ip = floor(p);
+    float best = 9.0; vec2 id = vec2(0.0);
+    for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+      vec2 o = ip + vec2(float(xx), float(yy));
+      vec2 h = fract(sin(vec2(dot(o, vec2(127.1, 311.7)), dot(o, vec2(269.5, 183.3)))) * 43758.5453);
+      float dd = length(o + h - p);
+      if (dd < best) { best = dd; id = o; }
+    }
+    ang = fract(sin(dot(id, vec2(41.3, 289.1))) * 15731.7) * 6.2832;
+    tight = 0.06;
+  } else if (uHoloFilm == 3) {
+    // Spun: grating runs in circles round the centre, like a CD
+    vec2 q = uv - 0.5;
+    ang = atan(q.y, q.x) + 1.5708;
+  } else {
+    // Rainbow: slow swirl of grating directions plus fine micro-cells
+    float swirl = sin(uv.x * 5.3 + sin(uv.y * 3.7) * 1.9) * 1.4 + cos(uv.y * 4.6 - uv.x * 2.9) * 1.2;
+    vec2 cell = floor(uv * 520.0);
+    float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    ang = swirl + (rnd - 0.5) * 0.14;
+  }
   vec3 g = T * cos(ang) + B * sin(ang);
   vec3 gp = cross(N, g);
   const float d = 1.55; // grating period, micrometres
@@ -319,7 +346,7 @@ const HOLO_FILM_GLSL = /* glsl */ `
     vec3 Hs = Li + V;
     float sAlong = abs(dot(Hs, g));
     float sAcross = dot(Hs, gp);
-    float spread = exp(-sAcross * sAcross / 0.09);
+    float spread = exp(-sAcross * sAcross / tight);
     for (int m = 1; m <= 2; m++) {
       float l = d * sAlong / float(m) * 1000.0;
       vec3 c = vec3(
@@ -331,14 +358,34 @@ const HOLO_FILM_GLSL = /* glsl */ `
   }
   // Inks are filters over the foil
   vec3 ink = diffuseColor.rgb;
-  outgoingLight += spec * ink * 0.5;
+  outgoingLight += spec * ink * 0.5 * (1.0 - holoWhite);
 }
 #include <opaque_fragment>
 `;
 
 /** Patches MeshPhysicalMaterial with the holo foil layer stack. */
+/**
+ * Holo options shared by every holo material (set from the scene):
+ * which film, and the white-ink mask (R = white ink under the print).
+ */
+export const HOLO_UNIFORMS = {
+  uHoloFilm: { value: 0 },
+  uWhiteMask: { value: null as THREE.Texture | null },
+  uHasWhite: { value: 0 },
+};
+
 function holoShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, HOLO_UNIFORMS);
   shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      "#include <common>\nuniform int uHoloFilm;\nuniform sampler2D uWhiteMask;\nuniform float uHasWhite;",
+    )
+    .replace(
+      "#include <metalnessmap_fragment>",
+      // White ink hides the film: plain printed paper there
+      "#include <metalnessmap_fragment>\nfloat holoWhite = uHasWhite > 0.5 ? texture2D(uWhiteMask, vMapUv).r : 0.0;\nmetalnessFactor *= 1.0 - holoWhite;\nroughnessFactor = mix(roughnessFactor, 0.55, holoWhite);",
+    )
     .replace("#include <normal_fragment_maps>", HOLO_GLSL)
     .replace("#include <opaque_fragment>", HOLO_FILM_GLSL);
 }

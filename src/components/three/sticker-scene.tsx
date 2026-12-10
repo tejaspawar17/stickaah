@@ -17,10 +17,12 @@ import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
+import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
+  HOLO_UNIFORMS,
   SURFACE_NORMAL_SCALE,
   bakedProps,
   finishBody,
@@ -97,6 +99,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const artSrc = useEditor((s) => s.artSrc);
   const stamp = finish === "stamp";
   const stampStyle = useEditor((s) => s.stampStyle);
+  const holoWhite = useEditor((s) => s.holoWhite);
+  const holoFilm = useEditor((s) => s.holoFilm);
+  React.useEffect(() => {
+    HOLO_UNIFORMS.uHoloFilm.value = HOLO_FILMS.indexOf(holoFilm);
+  }, [holoFilm]);
   const [state] = React.useState(() => {
     const canvas = document.createElement("canvas");
     const tex = new THREE.CanvasTexture(canvas);
@@ -171,6 +178,13 @@ function useStickerTexture(borderMm: number, finish: Finish) {
           return normal;
         });
       } else setSurface(null);
+      // Holo: which parts get white ink under the print (no film there)
+      if (finish === "holo") {
+        const mask = new THREE.CanvasTexture(holoWhiteMask(state.canvas, layout, art, holoWhite));
+        HOLO_UNIFORMS.uWhiteMask.value?.dispose();
+        HOLO_UNIFORMS.uWhiteMask.value = mask;
+        HOLO_UNIFORMS.uHasWhite.value = holoWhite === "none" ? 0 : 1;
+      }
       setPuff(PUFF[finish] ? puffField(state.canvas) : null);
       // A resized canvas needs a fresh GPU texture, not an in-place update
       const size = `${state.canvas.width}x${state.canvas.height}`;
@@ -187,7 +201,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, stamp, stampStyle, finish, state, artSrc]);
+  }, [borderMm, stamp, stampStyle, holoWhite, finish, state, artSrc]);
   return { texture: state.tex, aspect, surface, puff };
 }
 

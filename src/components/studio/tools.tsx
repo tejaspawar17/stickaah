@@ -18,7 +18,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
-import { holoPrintFiles } from "@/lib/holo-print";
+import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
@@ -179,6 +179,42 @@ function FinishTool({ compact }: { compact?: boolean }) {
       ))}
     </RadioPrimitive.Root>
     {finish === "stamp" && <StampStyleControl />}
+    {finish === "holo" && <HoloControls />}
+    </div>
+  );
+}
+
+const OPTION_ITEM =
+  "rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-footnote text-muted transition-colors outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]";
+
+/** Holo only: which holographic film, and where white ink goes under the print. */
+function HoloControls() {
+  const film = useEditor((s) => s.holoFilm);
+  const setFilm = useEditor((s) => s.setHoloFilm);
+  const white = useEditor((s) => s.holoWhite);
+  const setWhite = useEditor((s) => s.setHoloWhite);
+  return (
+    <div className="flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-3">
+      <div role="group" aria-label="Holo film" className="flex flex-col gap-1">
+        <span className="px-1.5 text-caption text-subtle">Holo film</span>
+        <RadioPrimitive.Root aria-label="Holo film" value={film} onValueChange={(v) => setFilm(v as HoloFilm)} className="grid grid-cols-2 gap-1.5">
+          {HOLO_FILMS.map((f) => (
+            <RadioPrimitive.Item key={f} value={f} className={OPTION_ITEM}>
+              {HOLO_FILM_LABEL[f]}
+            </RadioPrimitive.Item>
+          ))}
+        </RadioPrimitive.Root>
+      </div>
+      <div role="group" aria-label="White ink" className="flex flex-col gap-1">
+        <span className="px-1.5 text-caption text-subtle">White ink</span>
+        <RadioPrimitive.Root aria-label="White ink" value={white} onValueChange={(v) => setWhite(v as HoloWhite)} className="grid grid-cols-2 gap-1.5">
+          {HOLO_WHITES.map((w) => (
+            <RadioPrimitive.Item key={w} value={w} className={OPTION_ITEM}>
+              {HOLO_WHITE_LABEL[w]}
+            </RadioPrimitive.Item>
+          ))}
+        </RadioPrimitive.Root>
+      </div>
     </div>
   );
 }
@@ -301,12 +337,13 @@ function ExportTool() {
 function HoloPrintExport() {
   const finish = useEditor((s) => s.finish);
   const artSrc = useEditor((s) => s.artSrc);
+  const holoWhite = useEditor((s) => s.holoWhite);
   const [busy, setBusy] = React.useState(false);
   if (finish !== "holo") return null;
   const run = async () => {
     setBusy(true);
     try {
-      const { colour, whiteInk } = await holoPrintFiles(artSrc);
+      const { colour, whiteInk } = await holoPrintFiles(artSrc, { mode: holoWhite });
       downloadBlob(colour, "stickaah-holo-colour.png");
       setTimeout(() => downloadBlob(whiteInk, "stickaah-holo-white-ink.png"), 400);
     } catch (e) {

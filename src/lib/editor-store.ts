@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 import type { StampStyle } from "@/lib/stamp-recipe";
+import type { HoloFilm, HoloWhite } from "@/lib/holo-print";
 
 /**
  * Editor state for the three-moment flow:
@@ -46,6 +47,10 @@ type EditorState = {
   artName: string;
   showArtwork: boolean;
   stampStyle: StampStyle;
+  holoFilm: HoloFilm;
+  holoWhite: HoloWhite;
+  setHoloFilm: (film: HoloFilm) => void;
+  setHoloWhite: (white: HoloWhite) => void;
   setStampStyle: (style: StampStyle) => void;
   setView: (view: View) => void;
   setFinish: (finish: Finish) => void;
@@ -68,6 +73,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   artName: "Sample: duck",
   showArtwork: false,
   stampStyle: "engraved",
+  holoFilm: "rainbow",
+  holoWhite: "darks",
+  setHoloFilm: (holoFilm) => set({ holoFilm }),
+  setHoloWhite: (holoWhite) => set({ holoWhite }),
   setStampStyle: (stampStyle) => set({ stampStyle }),
   setView: (view) => set({ view }),
   setFinish: (finish) => set({ finish }),
