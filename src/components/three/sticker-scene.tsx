@@ -142,12 +142,9 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {
         applyMockup(state.canvas, { displace: displaceArgs });
-        const [creases, photo] = await Promise.all([
-          loadImage("/textures/crumpled_disp.jpg"),
-          loadImage("/textures/crumpled_diff.jpg"),
-        ]);
+        const shade = await loadImage("/textures/paper/vinyl_shade.jpg");
         if (cancelled) return;
-        if (creases) crumpledRecipe(state.canvas, creases, photo);
+        if (shade) crumpledRecipe(state.canvas, shade);
       } else applyMockup(state.canvas, {
         overlay: overlay && set?.overlay ? { ...set.overlay, img: overlay } : undefined,
         displace: displaceArgs,

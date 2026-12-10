@@ -34,8 +34,9 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.5 },
   },
   crumpled: {
-    displace: { src: "/textures/crumpled_disp.jpg", strength: 7, tile: 1 },
-    normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 0.9 },
+    // TextureCan Paper 0004 (CC0): soft facets and a few sharp creases
+    displace: { src: "/textures/paper/vinyl_height.jpg", strength: 6, tile: 1 },
+    normal: { src: "/textures/paper/vinyl_nor.jpg", tile: 1, scale: 0.6 },
     roughness: { src: "/textures/crumpled_rough.jpg", tile: 1 },
   },
   matte: {

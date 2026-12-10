@@ -134,57 +134,50 @@ export function stampRecipe(canvas: HTMLCanvasElement, layout: Layout) {
 }
 
 /**
- * Crumpled vinyl, as crumpled-sticker mockups stack it (after the art is
- * displaced by the crease map):
- *   Crease shadows     Multiply 60%
- *   Crease highlights  Screen 30%
- *   Crease photo       Soft Light 50%  (true Photoshop soft light)
+ * Crumpled vinyl paper, matched to Tejas's vinyl paper mockup render
+ * (10 Dec). The art is first displaced by the crease height map, then:
+ *   Fold shading   Soft Light 100%  (big lit and shaded facets)
+ *   Fold shadows   Multiply 40%     (the dark side of each fold)
+ *   Grain          Soft Light 30%   (the mockup's Noise layer)
+ * The shading map is baked from a CC0 scan (TextureCan Paper 0004) lit from
+ * the top left; mid grey means "flat". One tile spans the sticker, so the
+ * folds come out as big as the mockup's.
  */
 export function crumpledRecipe(
   canvas: HTMLCanvasElement,
-  creases: HTMLImageElement,
-  photo: HTMLImageElement | null,
-  opts: { shadows?: number; highlights?: number; softLight?: number } = {},
+  shade: HTMLImageElement,
+  opts: { softLight?: number; shadows?: number; grain?: number } = {},
 ) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // Bigger, softer folds, like the vinyl sticker mockup
-  const k = (w / creases.width) * 1.6;
-  const height = tiledHeight(creases, w, h, k);
-  const { highlights, shadows } = relief(height, w, h, { strength: 10 });
-  const layers: Layer[] = [
-    { src: shadows, mode: "multiply", opacity: opts.shadows ?? 0.6 },
-    { src: highlights, mode: "screen", opacity: opts.highlights ?? 0.3 },
-  ];
-  if (photo) {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const pctx = c.getContext("2d", { willReadFrequently: true })!;
-    const pat = pctx.createPattern(photo, "repeat")!;
-    pat.setTransform(new DOMMatrix().scale(w / photo.width, w / photo.width));
-    pctx.fillStyle = pat;
-    pctx.fillRect(0, 0, w, h);
-    // Centre the photo on mid grey (a high pass), so it adds creases
-    // without lifting the whole sticker
-    const img = pctx.getImageData(0, 0, w, h);
-    let sum = 0;
-    for (let i = 0; i < img.data.length; i += 4) sum += img.data[i];
-    const shift = 128 - sum / (img.data.length / 4);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = Math.min(255, Math.max(0, img.data[i] * 0.3 + img.data[i + 1] * 0.59 + img.data[i + 2] * 0.11 + shift));
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    }
-    layers.push({ src: img, mode: "soft-light", opacity: opts.softLight ?? 0.5 });
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const sctx = c.getContext("2d", { willReadFrequently: true })!;
+  const pat = sctx.createPattern(shade, "repeat")!;
+  pat.setTransform(new DOMMatrix().scale(w / shade.width, w / shade.width));
+  sctx.fillStyle = pat;
+  sctx.fillRect(0, 0, w, h);
+  const fold = sctx.getImageData(0, 0, w, h);
+  // Dark half only, stretched to full range, for the Multiply layer
+  const shadows = new ImageData(w, h);
+  for (let i = 0; i < fold.data.length; i += 4) {
+    const v = fold.data[i];
+    const sv = v >= 128 ? 255 : 255 - (128 - v) * 2;
+    shadows.data[i] = shadows.data[i + 1] = shadows.data[i + 2] = sv;
+    shadows.data[i + 3] = 255;
   }
-  // The mockup's Noise layer: fine print grain, Soft Light 30%
   const noise = new ImageData(w, h);
   for (let i = 0; i < noise.data.length; i += 4) {
     noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = 128 + (Math.random() - 0.5) * 140;
     noise.data[i + 3] = 255;
   }
-  layers.push({ src: noise, mode: "soft-light", opacity: 0.3 });
+  const layers: Layer[] = [
+    { src: fold, mode: "soft-light", opacity: opts.softLight ?? 1 },
+    { src: shadows, mode: "multiply", opacity: opts.shadows ?? 0.4 },
+    { src: noise, mode: "soft-light", opacity: opts.grain ?? 0.3 },
+  ];
   const base = ctx.getImageData(0, 0, w, h);
   composite(base, layers);
   ctx.putImageData(base, 0, 0);

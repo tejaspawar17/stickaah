@@ -17,3 +17,8 @@ satin_* and twill_* were modelled and rendered for Stickaah in Blender
 No third-party assets. Free to use with this project.
 satin_shade / satin_nor were refined in Adobe Substance 3D Sampler (Image to
 Material, Fabric) from Stickaah's own Blender render; no library assets used.
+
+## paper/ (from CC0 scans)
+vinyl_height, vinyl_nor and vinyl_shade come from TextureCan "Paper 0004"
+(CC0, https://www.texturecan.com/details/63/). vinyl_shade is our own bake from its
+normal map (lit from the top left, big facets boosted) for the crumpled vinyl finish.
