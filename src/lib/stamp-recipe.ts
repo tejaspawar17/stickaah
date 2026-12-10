@@ -123,35 +123,35 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
   const W = r.w, H = r.h;
 
   if (style === "engraved") {
-    // Matched to Tejas's engraved stamp reference (10 Dec breakdown):
-    //  - about 45 lines across the stamp, bold, not hairlines
-    //  - lines climb at roughly 20-25° to the upper right and flow in big,
-    //    slow S-waves (one wave spans about half the stamp)
-    //  - the picture comes only from line weight: thick, almost merged lines
-    //    in the darks, thin continuous lines in the lights, breaking up in
-    //    the brightest highlights; no cross-hatching, no outlines
-    //  - flexo-style rough edges with small breaks along each line
+    // Matched to Tejas's two engraved stamp references (10 Dec):
+    //  - every line is the same shape and the same distance from the next:
+    //    the wave only depends on the position ALONG the lines, so the
+    //    lines never bunch up or spread apart
+    //  - lines run diagonally, rising about 35° to the upper right, with
+    //    long smooth waves (about two per stamp width)
+    //  - ~48 lines across; the picture comes only from line weight: thin
+    //    unbroken lines in the lights, near-merged lines in the darks
+    //  - slightly rough flexo edges
     const [ir, ig, ib] = hex("#1f45b5");
-    const pitch = W / 45;
-    const tilt = Math.tan((25 * Math.PI) / 180);
-    const blurT = boxBlur(lum, W, H, Math.max(1, Math.round(pitch * 0.25)));
+    const pitch = W / 48;
+    const th = (-35 * Math.PI) / 180;
+    const ca = Math.cos(th), sa = Math.sin(th);
+    const blurT = boxBlur(lum, W, H, Math.max(1, Math.round(pitch * 0.2)));
     for (let y = 0, j = 0; y < H; y++) {
       for (let x = 0; x < W; x++, j++) {
-        const u = x / W, v = y / H;
-        // Levels: the subject prints strong, the paper stays light
-        const dark = Math.min(1, Math.max(0, (0.97 - blurT[j]) * 1.3));
-        // Diagonal base with slow S-waves on top
-        const wave = Math.sin(u * 6.6 + v * 2.2) * 0.055 + Math.sin(u * 2.4 - v * 3.1 + 1.3) * 0.03;
-        const c = (v + u * tilt * (W / H) + wave) * H / pitch;
-        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2; // 0 at the line's centre
-        // Lines fade out under the title, like the reference's clear top band
-        const band = Math.min(1, Math.max(0, (v - 0.1) / 0.08));
-        const weight = Math.min(0.84, 0.2 + dark * 0.68) * band;
-        // Rough flexo edge: jitter the threshold, plus small breaks
-        const rough = (Math.random() - 0.5) * 0.12;
-        const brk = Math.sin(x * 0.9 + Math.floor(c) * 7.1) * Math.sin(x * 0.23 + Math.floor(c) * 3.3) > 0.93 ? 0.25 : 0;
+        const along = (x * ca + y * sa) / W;
+        const across = (-x * sa + y * ca) / W;
+        const wave = Math.sin(along * 12.5) * 0.045 + Math.sin(along * 5.2 + 0.8) * 0.03;
+        // A very slow change across the sheet keeps it from looking mechanical
+        const drift = Math.sin(across * 2.2) * 0.012;
+        const c = ((across + wave + drift) * W) / pitch;
+        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2;
+        const dark = Math.min(1, Math.max(0, (0.98 - blurT[j]) * 1.6));
+        const band = Math.min(1, Math.max(0, (y / H - 0.1) / 0.08));
+        const weight = Math.min(0.86, 0.24 + dark * 0.64) * band;
+        const rough = (Math.random() - 0.5) * 0.08;
         const aa = 1.0 / pitch;
-        const ink = Math.min(1, Math.max(0, (weight - brk + rough - d) / aa + 0.5));
+        const ink = Math.min(1, Math.max(0, (weight + rough - d) / aa + 0.5));
         put(j, pr + (ir - pr) * ink, pg + (ig - pg) * ink, pb + (ib - pb) * ink);
       }
     }
