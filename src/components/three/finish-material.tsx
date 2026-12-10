@@ -110,7 +110,7 @@ export function finishProps(
  * mockup. The 3D material then shows the image as it is (emissive), and the
  * lights only add a little shading and the moving sheen as it tilts.
  */
-export const BAKED_FINISHES: Finish[] = ["paper", "stamp", "fabric", "stitch", "crumpled"];
+export const BAKED_FINISHES: Finish[] = ["paper", "stamp", "fabric", "stitch", "crumpled", "comic"];
 
 export function bakedProps(texture: THREE.Texture): Partial<THREE.MeshPhysicalMaterialParameters> {
   return {
@@ -189,6 +189,7 @@ function proceduralProps(
         normalMap: tiled(maps.crease, 1),
         normalScale: new THREE.Vector2(1.3, 1.3),
       };
+    case "comic":
     case "stamp":
       return {
         roughness: 0.95,

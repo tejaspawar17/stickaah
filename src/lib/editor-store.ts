@@ -11,19 +11,19 @@ import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 /** Every finish the renderer knows. Matte, chrome and glitter are parked for now. */
 export const ALL_FINISHES = [
   "glossy", "holo", "crumpled", "paper", "stamp", "fabric", "stitch",
-  "foil", "flock", "perforated", "foam", "satin", "fleece", "mesh", "knit",
+  "foil", "flock", "perforated", "comic", "foam", "satin", "fleece", "mesh", "knit",
   "matte", "chrome", "glitter",
 ] as const;
 export type Finish = (typeof ALL_FINISHES)[number];
 
 /**
  * The finishes shown in the app, in picker groups (Tejas, 10 Dec: the 7 core
- * finishes plus 8 materials). Number keys 1–9 pick the first nine; the arrow
+ * finishes plus 8 materials; Comic print replaced Perforated in the picker the same day). Number keys 1–9 pick the first nine; the arrow
  * keys step through all of them.
  */
 export const FINISH_GROUPS: { label: string; finishes: Finish[] }[] = [
-  { label: "Vinyl & foil", finishes: ["glossy", "holo", "crumpled", "foil", "perforated", "foam"] },
-  { label: "Paper", finishes: ["paper", "stamp", "flock"] },
+  { label: "Vinyl & foil", finishes: ["glossy", "holo", "crumpled", "foil", "foam"] },
+  { label: "Paper", finishes: ["paper", "stamp", "comic", "flock"] },
   { label: "Fabric", finishes: ["fabric", "stitch", "satin", "fleece", "mesh", "knit"] },
 ];
 export const FINISHES: Finish[] = FINISH_GROUPS.flatMap((g) => g.finishes);

@@ -182,3 +182,97 @@ export function crumpledRecipe(
   composite(base, layers);
   ctx.putImageData(base, 0, 0);
 }
+
+/**
+ * Comic / old newspaper print, matched to Tejas's retro comic render (10 Dec).
+ * Rebuilt from scratch (the Pixelbuddha pack can't ship):
+ *   - the art becomes one black ink, screened as 45° halftone dots, about
+ *     100 dots across the art; dark tones merge into black with white holes
+ *   - each dot is speckled, like ink on rough newsprint
+ *   - ink edges are ragged
+ *   - worn spots where the ink has peeled to grey, plus scratches
+ *   - the paper and the die-cut border show fibres (our own tile)
+ */
+export function comicRecipe(
+  canvas: HTMLCanvasElement,
+  layout: Layout,
+  art: HTMLImageElement | null,
+  fibre: HTMLImageElement,
+  wear: HTMLImageElement,
+  opts: { dotsAcross?: number; ink?: string; paper?: string } = {},
+) {
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const base = ctx.getImageData(0, 0, w, h);
+  const px = base.data;
+
+  // Where the art is (vs the white border)
+  const artA = new Float32Array(w * h);
+  const r = layout.artRect;
+  if (art && r) {
+    const c = makeCanvas(w, h);
+    const actx = c.getContext("2d", { willReadFrequently: true })!;
+    actx.setTransform(layout.scale, 0, 0, layout.scale, layout.pad * layout.scale, layout.pad * layout.scale);
+    actx.drawImage(art, r.x, r.y, r.w, r.h);
+    const d = actx.getImageData(0, 0, w, h).data;
+    for (let i = 0, j = 0; j < artA.length; i += 4, j++) artA[j] = d[i + 3] / 255;
+  } else {
+    for (let j = 0; j < artA.length; j++) artA[j] = px[j * 4 + 3] / 255;
+  }
+
+  const tiled = (img: HTMLImageElement) => {
+    const c = makeCanvas(w, h);
+    const tctx = c.getContext("2d", { willReadFrequently: true })!;
+    const pat = tctx.createPattern(img, "repeat")!;
+    tctx.fillStyle = pat;
+    tctx.fillRect(0, 0, w, h);
+    return tctx.getImageData(0, 0, w, h).data;
+  };
+  const fib = tiled(fibre);
+  const wr = tiled(wear);
+
+  const artW = r ? r.w * layout.scale : w * 0.8;
+  const pitch = artW / (opts.dotsAcross ?? 100);
+  const k = (2 * Math.PI) / pitch;
+  const c45 = Math.SQRT1_2;
+  const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  const [ir, ig, ib] = hex(opts.ink ?? "#161616");
+  const [pr, pg, pb] = hex(opts.paper ?? "#f3f1ec");
+  const worn = [188, 188, 186];
+
+  for (let y = 0, j = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, j++) {
+      const i = j * 4;
+      if (px[i + 3] === 0) continue;
+      const f = fib[i] / 255;
+      const rnd = Math.random();
+      // Ragged ink edge
+      const inArt = artA[j] + (rnd - 0.5) * 0.7 > 0.5;
+      let ink = 0;
+      if (inArt) {
+        const lum = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255;
+        ink = 1 - lum * lum * lum * lum;
+      }
+      let R = pr * f, G = pg * f, B = pb * f;
+      if (ink > 0.02) {
+        const u = (x * c45 + y * c45) * k;
+        const v = (y * c45 - x * c45) * k;
+        const t = (Math.cos(u) + Math.cos(v)) * 0.25 + 0.5 + (Math.random() - 0.5) * 0.45;
+        if (t > 1 - ink) {
+          const peeled = wr[i] > 128;
+          const scratch = wr[i + 1] > 128;
+          if (scratch) {
+            // ink scraped off: paper shows
+          } else if (peeled) {
+            R = worn[0] * (0.85 + f * 0.15); G = worn[1] * (0.85 + f * 0.15); B = worn[2] * (0.85 + f * 0.15);
+          } else {
+            R = ir; G = ig; B = ib;
+          }
+        }
+      }
+      px[i] = R; px[i + 1] = G; px[i + 2] = B;
+    }
+  }
+  ctx.putImageData(base, 0, 0);
+}

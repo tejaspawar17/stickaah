@@ -15,7 +15,7 @@ import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { crumpledRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
+import { comicRecipe, crumpledRecipe, paperRecipe, stampRecipe } from "@/lib/finish-recipes";
 import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
 import {
   BAKED_FINISHES,
@@ -120,7 +120,14 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if (cancelled) return;
       const layout = drawSticker(state.canvas, { borderMm, stamp, scale: 3, art });
       if (finish === "stamp") stampRecipe(state.canvas, layout);
-      if (finish === "paper" || finish === "stamp") {
+      if (finish === "comic") {
+        const [fibre, wear] = await Promise.all([
+          loadImage("/textures/comic/fibre.png"),
+          loadImage("/textures/comic/wear.png"),
+        ]);
+        if (cancelled) return;
+        if (fibre && wear) comicRecipe(state.canvas, layout, art, fibre, wear);
+      } else if (finish === "paper" || finish === "stamp") {
         const scan = await loadImage("/textures/paper_diff.jpg");
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);

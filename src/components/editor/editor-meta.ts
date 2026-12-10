@@ -18,6 +18,7 @@ export const FINISH_LABEL: Record<Finish, string> = {
   foil: "Foil",
   flock: "Flock",
   perforated: "Perforated",
+  comic: "Comic print",
   foam: "Foam",
   satin: "Satin",
   fleece: "Fleece",
@@ -45,6 +46,7 @@ export const FINISH_SWATCH: Record<Finish, string> = {
   flock: "radial-gradient(circle at 35% 30%, #ff7ab0, #b0175a 75%)",
   perforated:
     "radial-gradient(circle, #1a1a1a 1.4px, transparent 1.8px) 0 0 / 6px 6px, #ffd23f",
+  comic: "radial-gradient(circle, #161616 1.3px, transparent 1.7px) 0 0 / 5px 5px, #f3f1ec",
   foam: "radial-gradient(circle, rgb(0 0 0 / 0.18) 1px, transparent 1.6px) 0 0 / 5px 5px, #ff9a3d",
   satin: "linear-gradient(115deg, #2bb5a8, #b9f3ea 40%, #2bb5a8 60%, #8ae6da)",
   fleece: "radial-gradient(circle, #ffffff66 1px, transparent 2px) 0 0 / 4px 4px, #9a8cff",
