@@ -64,7 +64,8 @@ export function drawStamp(
   ctx.globalCompositeOperation = "source-over";
 
   // Printed window
-  const m = 20;
+  // Engraved lines run right up to the perforations; other styles keep a paper margin
+  const m = style === "engraved" ? 0 : 20;
   const win: Rect = { x: m, y: m, w: SW - m * 2, h: SH - m * 2 };
   const px: Rect = {
     x: Math.round((win.x + PAD) * scale),
@@ -72,11 +73,11 @@ export function drawStamp(
     w: Math.round(win.w * scale),
     h: Math.round(win.h * scale),
   };
-  printWindow(canvas, px, art, style);
+  const accent = printWindow(canvas, px, art, style);
 
   ctx.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
-  if (style === "engraved") captions(ctx, win);
-  if (style === "riso") risoCaptions(canvas, win, scale);
+  if (style === "engraved") captions(ctx, { x: 18, y: 18, w: SW - 36, h: SH - 36 });
+  if (style === "riso") risoCaptions(canvas, win, scale, accent ?? "#ff6c2f");
   postmark(canvas, scale, style === "riso" ? 58 : 0);
   return { pad: PAD, scale, window: px };
 }
@@ -94,7 +95,8 @@ function artPixels(art: HTMLImageElement | null, w: number, h: number, inset = 0
   return x.getImageData(0, 0, w, h).data;
 }
 
-function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement | null, style: StampStyle) {
+function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement | null, style: StampStyle): string | undefined {
+  let accent: string | undefined;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const img = ctx.getImageData(r.x, r.y, r.w, r.h);
@@ -113,50 +115,43 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
     lum[j] = (R * 0.3 + G * 0.59 + B * 0.11) / 255;
     alpha[j] = t;
   }
+  // Keeps the paper's own alpha, so the perforation holes stay cut out
   const put = (j: number, R: number, G: number, B: number) => {
     const i = j * 4;
-    out[i] = R; out[i + 1] = G; out[i + 2] = B; out[i + 3] = 255;
+    out[i] = R; out[i + 1] = G; out[i + 2] = B;
   };
   const W = r.w, H = r.h;
 
   if (style === "engraved") {
-    // One ink, wavy engraved lines (like a line engraving or flexo plate):
-    //  - line weight follows the tone, and lines thin out to dashes in highlights
-    //  - lines bend with the tone, so the shapes read as relief
-    //  - a second, crossing set of lines builds up the darkest areas
-    //  - the art's outlines are cut in as thin solid strokes
+    // Matched to Tejas's engraved stamp reference (10 Dec breakdown):
+    //  - about 45 lines across the stamp, bold, not hairlines
+    //  - lines climb at roughly 20-25° to the upper right and flow in big,
+    //    slow S-waves (one wave spans about half the stamp)
+    //  - the picture comes only from line weight: thick, almost merged lines
+    //    in the darks, thin continuous lines in the lights, breaking up in
+    //    the brightest highlights; no cross-hatching, no outlines
+    //  - flexo-style rough edges with small breaks along each line
     const [ir, ig, ib] = hex("#1f45b5");
-    const pitch = W / 118;
-    // Soft tone (removes speckle) and edge strength from the art
-    const blurT = boxBlur(lum, W, H, Math.max(1, Math.round(pitch * 0.35)));
-    const edge = new Float32Array(n);
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        const j = y * W + x;
-        const gx = blurT[j + 1] - blurT[j - 1], gy = blurT[j + W] - blurT[j - W];
-        edge[j] = Math.min(1, Math.hypot(gx, gy) * 9);
-      }
-    }
+    const pitch = W / 45;
+    const tilt = Math.tan((25 * Math.PI) / 180);
+    const blurT = boxBlur(lum, W, H, Math.max(1, Math.round(pitch * 0.25)));
     for (let y = 0, j = 0; y < H; y++) {
       for (let x = 0; x < W; x++, j++) {
         const u = x / W, v = y / H;
-        const dark = Math.pow(1 - blurT[j], 0.9);
-        const wave = Math.sin(u * 9.0 + v * 4.0) * 0.04 + Math.sin(u * 23.0 - v * 7.0) * 0.01 + Math.sin(v * 13 + u * 3) * 0.018;
-        // Lines rise over light areas and sink in dark ones: a relief look
-        const c = (v + wave + dark * 0.012) * H / pitch;
-        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2;
-        const weight = 0.1 + dark * 0.9;
-        const aa = 1.1 / pitch;
-        let ink = Math.min(1, Math.max(0, (weight - d) / aa + 0.5));
-        // Cross lines in the shadows
-        if (dark > 0.55) {
-          const c2 = ((u * 0.8 - v) + wave * 0.6) * H / (pitch * 1.1);
-          const d2 = Math.abs((c2 - Math.floor(c2)) - 0.5) * 2;
-          const w2 = (dark - 0.55) * 1.6;
-          ink = Math.max(ink, Math.min(1, Math.max(0, (w2 - d2) / aa + 0.5)));
-        }
-        // Outlines
-        ink = Math.max(ink, Math.min(1, Math.max(0, (edge[j] - 0.35) * 2.2)));
+        // Levels: the subject prints strong, the paper stays light
+        const dark = Math.min(1, Math.max(0, (0.97 - blurT[j]) * 1.3));
+        // Diagonal base with slow S-waves on top
+        const wave = Math.sin(u * 6.6 + v * 2.2) * 0.055 + Math.sin(u * 2.4 - v * 3.1 + 1.3) * 0.03;
+        const c = (v + u * tilt * (W / H) + wave) * H / pitch;
+        const d = Math.abs((c - Math.floor(c)) - 0.5) * 2; // 0 at the line's centre
+        // Lines fade out under the title, like the reference's clear top band
+        const band = Math.min(1, Math.max(0, (v - 0.1) / 0.08));
+        const weight = Math.min(0.84, 0.2 + dark * 0.68) * band;
+        // Rough flexo edge: jitter the threshold, plus small breaks
+        const rough = (Math.random() - 0.5) * 0.12;
+        const brk = Math.sin(x * 0.9 + Math.floor(c) * 7.1) * Math.sin(x * 0.23 + Math.floor(c) * 3.3) > 0.93 ? 0.25 : 0;
+        const aa = 1.0 / pitch;
+        const ink = Math.min(1, Math.max(0, (weight - brk + rough - d) / aa + 0.5));
         put(j, pr + (ir - pr) * ink, pg + (ig - pg) * ink, pb + (ib - pb) * ink);
       }
     }
@@ -203,6 +198,7 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
     const second = RISO.reduce((best, c) =>
       (c[0] - mean[0]) ** 2 + (c[1] - mean[1]) ** 2 + (c[2] - mean[2]) ** 2 <
       (best[0] - mean[0]) ** 2 + (best[1] - mean[1]) ** 2 + (best[2] - mean[2]) ** 2 ? c : best);
+    accent = "#" + second.map((v) => v.toString(16).padStart(2, "0")).join("");
     const panel = { x0: 0, y0: Math.round(H * 0.16), x1: W, y1: Math.round(H * 0.84) };
     const off = Math.round(W / 160);
     for (let y = 0, j = 0; y < H; y++) {
@@ -243,6 +239,7 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
     }
   }
   ctx.putImageData(img, r.x, r.y);
+  return accent;
 }
 
 function captions(ctx: CanvasRenderingContext2D, win: Rect) {
@@ -259,12 +256,13 @@ function captions(ctx: CanvasRenderingContext2D, win: Rect) {
   ctx.restore();
 }
 
-/** Riso stamp text, in the paper bands above and below the picture, grainy blue. */
-function risoCaptions(canvas: HTMLCanvasElement, win: Rect, scale: number) {
+/** Riso stamp text, in the paper bands above and below the picture, in the second ink. */
+function risoCaptions(canvas: HTMLCanvasElement, win: Rect, scale: number, ink: string) {
   const c = canvasOf(canvas.width, canvas.height);
   const x = c.getContext("2d", { willReadFrequently: true })!;
   x.setTransform(scale, 0, 0, scale, PAD * scale, PAD * scale);
-  x.fillStyle = "#0a5ec2";
+  // Text in the second riso ink (Tejas, 10 Dec)
+  x.fillStyle = ink;
   const top = win.y, bot = win.y + win.h;
   x.textBaseline = "alphabetic";
   x.font = `700 17px Georgia, "Times New Roman", serif`;
