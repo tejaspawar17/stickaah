@@ -36,7 +36,7 @@ export function HqRenderer() {
         pt.filterGlossyFactor = 0.4;
         pt.tiles.set(2, 2);
         pt.textureSize.set(2048, 2048);
-        await pt.setSceneAsync(scene, camera);
+        pt.setScene(scene, camera);
         const started = performance.now();
         let guard = 0;
         while (pt.samples < samples && guard++ < samples * 8) {
