@@ -238,14 +238,16 @@ export function comicRecipe(
   const c45 = Math.SQRT1_2;
   const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   const [ir, ig, ib] = hex(opts.ink ?? "#161616");
-  const [pr, pg, pb] = hex(opts.paper ?? "#f3f1ec");
-  const worn = [188, 188, 186];
+  // Aged newsprint (Tejas, 10 Dec: "change the paper"): warm cream, yellowed unevenly
+  const [pr, pg, pb] = hex(opts.paper ?? "#e9dcbf");
+  const worn = [192, 180, 154];
 
   for (let y = 0, j = 0; y < h; y++) {
     for (let x = 0; x < w; x++, j++) {
       const i = j * 4;
       if (px[i + 3] === 0) continue;
-      const f = fib[i] / 255;
+      const f = 1 - (1 - fib[i] / 255) * 0.7;
+      const age = 0.96 + 0.04 * Math.sin(x * 0.011 + Math.sin(y * 0.007) * 2) * Math.sin(y * 0.013 - x * 0.004);
       const rnd = Math.random();
       // Ragged ink edge
       const inArt = artA[j] + (rnd - 0.5) * 0.7 > 0.5;
@@ -254,7 +256,7 @@ export function comicRecipe(
         const lum = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255;
         ink = 1 - lum * lum * lum * lum;
       }
-      let R = pr * f, G = pg * f, B = pb * f;
+      let R = pr * f * age, G = pg * f * age, B = pb * f * (age * age);
       if (ink > 0.02) {
         const u = (x * c45 + y * c45) * k;
         const v = (y * c45 - x * c45) * k;
