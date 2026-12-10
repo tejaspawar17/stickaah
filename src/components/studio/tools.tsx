@@ -271,7 +271,7 @@ function ExportTool() {
 
 /**
  * High quality image: the current view, path traced in the browser like a
- * Blender (Cycles) render. Takes a few seconds; the live view pauses meanwhile.
+ * Blender (Cycles) render. Takes up to a minute or so; the live view pauses meanwhile.
  */
 function HqExport() {
   const render = useHq((s) => s.render);
@@ -297,7 +297,7 @@ function HqExport() {
   return (
     <div className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
       <Button variant="primary" size="sm" disabled={!render || busy} onClick={run}>
-        <DownloadSimpleIcon /> {busy ? `Rendering ${Math.round((progress ?? 0) * 100)}%` : "High quality image"}
+        <DownloadSimpleIcon /> {busy ? (progress ? `Rendering ${Math.round(progress * 100)}%` : "Preparing…") : "High quality image"}
       </Button>
       {busy && (
         <div className="h-1 overflow-hidden rounded-full bg-surface-field" aria-hidden>
@@ -305,7 +305,7 @@ function HqExport() {
         </div>
       )}
       <p className="text-caption text-subtle">
-        {error ? "That render failed. Try again, or try another finish." : "Renders this view with real light bounces, like Blender. Takes a few seconds."}
+        {error ? "That render failed. Try again, or try another finish." : "Renders this view with real light bounces, like Blender. The first one can take up to a minute."}
       </p>
     </div>
   );

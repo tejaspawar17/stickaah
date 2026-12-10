@@ -42,6 +42,16 @@ export function HqRenderer() {
         pt.tiles.set(2, 2);
         pt.textureSize.set(2048, 2048);
         pt.setScene(scene, camera);
+        // Present in the library, missing from its types
+        const compiling = () => (pt as unknown as { isCompiling: boolean }).isCompiling;
+        // The path tracing shader is big; some graphics chips take half a
+        // minute or more to compile it, so wait for that before sampling
+        const compileStart = performance.now();
+        while (compiling() && performance.now() - compileStart < 180_000) {
+          pt.renderSample();
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (compiling()) throw new Error("The graphics chip took too long to prepare the render");
         const started = performance.now();
         let guard = 0;
         while (pt.samples < samples && guard++ < samples * 8) {
@@ -53,11 +63,21 @@ export function HqRenderer() {
         // Copy the canvas in the same task as the last sample, before the
         // browser clears the WebGL drawing buffer
         pt.renderSample();
+        if (pt.samples < 1) throw new Error("No samples were rendered");
         const src = gl.domElement;
         const out = document.createElement("canvas");
         out.width = src.width;
         out.height = src.height;
         out.getContext("2d")!.drawImage(src, 0, 0);
+        // Kept for checking a render from the browser console
+        (window as unknown as { __hqInfo: object }).__hqInfo = {
+          samples: pt.samples,
+          compiling: compiling(),
+          steps: guard,
+          compileMs: Math.round(started - compileStart),
+          ms: Math.round(performance.now() - started),
+          size: [out.width, out.height],
+        };
         return await new Promise<Blob | null>((r) => out.toBlob(r, "image/png"));
       } finally {
         pt.dispose();
