@@ -18,7 +18,7 @@ const StickerScene = dynamic(() => import("@/components/three/sticker-scene"), {
   loading: () => <div className="grid h-full place-items-center text-footnote text-subtle">Loading 3D…</div>,
 });
 
-/** Keyboard: 1–7 finishes, ←/→ step through them, U/F/C/O/S toggle tool windows, V the view, A the artwork. */
+/** Keyboard: 1–7 finishes, ←/→ step through them, U/F/D/C/O/S toggle tool windows, V the view, A the artwork. */
 function useShortcuts(toggle: (id: ToolId) => void) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,6 +89,12 @@ export function Studio() {
   const picker = useArtPicker(setToast);
   const phone = usePhone();
   const [open, setOpen] = React.useState<Set<ToolId>>(() => new Set(["finish"]));
+  // Desktop starts with the Adjust window open beside Finish, so Inflate is easy to find
+  React.useEffect(() => {
+    // Runs once after hydration (the server can't know the screen size)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.matchMedia("(min-width: 1024px)").matches) setOpen((prev) => new Set([...prev, "adjust"]));
+  }, []);
   const toggle = React.useCallback(
     (id: ToolId) =>
       setOpen((prev) => {

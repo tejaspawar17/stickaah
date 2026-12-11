@@ -205,71 +205,8 @@ function pattern(kind: SurfaceKind, w: number): Pattern {
       },
     };
   }
-  return knitPattern(w);
-}
-
-/**
- * Knit jersey (stockinette), drawn in code. Each stitch is a V made of two
- * yarn legs; every leg is a round tube of twisted plies that tucks under the
- * stitch above and below. The colour goes dark in the gaps between legs and
- * rows (not just a bump), so the knit still reads when the light is flat.
- * About 60 stitches across the sticker: small, but readable at normal zoom.
- */
-function knitPattern(w: number): Pattern {
-  const pitch = Math.max(9, w / 56);
-  const cw = pitch, ch = pitch * 0.78;
-  const R = 0.235; // yarn radius, in stitch widths
-  // One leg: from the top outer corner down to the middle of the V
-  const legs = [
-    { x0: 0.08, x1: 0.5, side: -1 },
-    { x0: 0.92, x1: 0.5, side: 1 },
-  ];
-  const hash = (a: number, b: number) => {
-    let n = (a * 374761393 + b * 668265263) | 0;
-    n = (n ^ (n >>> 13)) * 1274126177;
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-  };
-  return {
-    pitch,
-    strength: 2.2,
-    at: (x, y) => {
-      const col = Math.floor(x / cw), row = Math.floor(y / ch);
-      let best = 0, ply = 1, heather = 1;
-      // The legs of this stitch and the rows above and below overlap this pixel
-      for (let dr = -1; dr <= 1; dr++) {
-        const r = row + dr;
-        const u = x / cw - col;
-        const v = (y / ch - r) * (ch / cw); // in stitch widths, from the top of row r
-        const tall = 1.32 * (ch / cw); // a leg runs a little past its own row
-        for (const L of legs) {
-          const ax = L.x0, ay = -0.12 * (ch / cw), bx = L.x1, by = ay + tall;
-          const dx = bx - ax, dy = by - ay;
-          const len2 = dx * dx + dy * dy;
-          let t = ((u - ax) * dx + (v - ay) * dy) / len2;
-          t = Math.min(1, Math.max(0, t));
-          const px = ax + dx * t - u, py = ay + dy * t - v;
-          // Legs swell in the middle and thin where they tuck under the next row
-          const rad = R * (0.78 + 0.32 * Math.sin(t * Math.PI));
-          const d = Math.hypot(px, py) / rad;
-          if (d >= 1) continue;
-          const tube = Math.sqrt(1 - d * d) * (0.55 + 0.45 * Math.sin(t * Math.PI));
-          if (tube > best) {
-            best = tube;
-            // Twisted plies: fine stripes slanting across the yarn
-            const along = t * Math.sqrt(len2) / R;
-            const across = (px * dy - py * dx) / Math.sqrt(len2) / rad;
-            ply = 0.86 + 0.14 * Math.cos((along * 1.6 + across * L.side * 1.2) * Math.PI);
-            const k = hash(col, r * 2 + (L.side > 0 ? 1 : 0));
-            heather = k < 0.12 ? 1.1 : k > 0.9 ? 0.9 : 1;
-          }
-        }
-      }
-      // Gaps between legs and rows go deep and dark
-      const lit = smooth(0, 0.55, best);
-      const shade = (0.3 + 0.7 * lit) * (best > 0 ? ply : 1) * heather;
-      return { h: best, hole: false, shade };
-    },
-  };
+  // Knit has its own recipe (knitRecipe below)
+  return { pitch: Math.max(10, w / 40), strength: 2, at: () => ({ h: 0.5, hole: false, shade: 1 }) };
 }
 
 /**
@@ -320,7 +257,8 @@ export function imageData(img: HTMLImageElement) {
   return x.getImageData(0, 0, c.width, c.height);
 }
 
-export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null) {
+export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null, borderPx = 0) {
+  if (kind === "knit") return knitRecipe(canvas, borderPx);
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -375,8 +313,14 @@ export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile
     }
   ctx.putImageData(img, 0, 0);
 
-  // Height -> normal, laid out like the canvas (top row first). The canvas
-  // texture flips it, so canvas "down" becomes -v: green uses +dh/dy here.
+  return normalCanvas(height, nw, nh, p.strength);
+}
+
+/**
+ * Height -> normal, laid out like the canvas (top row first). The canvas
+ * texture flips it, so canvas "down" becomes -v: green uses +dh/dy here.
+ */
+function normalCanvas(height: Float32Array, nw: number, nh: number, strength: number) {
   const ncanvas = document.createElement("canvas");
   ncanvas.width = nw;
   ncanvas.height = nh;
@@ -385,8 +329,8 @@ export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile
   const at = (x: number, y: number) => height[Math.min(nh - 1, Math.max(0, y)) * nw + Math.min(nw - 1, Math.max(0, x))];
   for (let y = 0; y < nh; y++)
     for (let x = 0; x < nw; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * p.strength;
-      const dy = (at(x, y + 1) - at(x, y - 1)) * p.strength;
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
       const len = Math.hypot(dx, dy, 1);
       const i = (y * nw + x) * 4;
       nimg.data[i] = ((-dx / len) * 0.5 + 0.5) * 255;
@@ -396,4 +340,229 @@ export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile
     }
   nctx.putImageData(nimg, 0, 0);
   return ncanvas;
+}
+
+// ---------------------------------------------------------------------------
+// Knit, drawn in code (Tejas, 11 Dec: "more realistic, border stitched like
+// the knitted star patch")
+
+type Stitch = { h: number; ply: number; tone: number; ox: number; oy: number };
+
+const hash2 = (a: number, b: number) => {
+  let n = (a * 374761393 + b * 668265263) | 0;
+  n = (n ^ (n >>> 13)) * 1274126177;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+};
+
+/**
+ * One stockinette stitch field, in stitch units (X across columns, Y down
+ * rows; a row is `rowK` stitch widths tall). Each stitch is a V of two yarn
+ * legs; each leg is a round tube of twisted plies that tucks under the next
+ * row. Returns the yarn height, the ply stripes, a slight per-stitch tone,
+ * and the centre of the stitch that owns this point (so the whole stitch
+ * takes one yarn colour, like real colourwork).
+ */
+function knitAt(X: number, Y: number, rowK: number): Stitch {
+  const col = Math.floor(X), row = Math.floor(Y);
+  const u = X - col;
+  const R = 0.25;
+  let best = 0, ply = 1, tone = 1, ox = col + 0.5, oy = row + 0.5;
+  for (let dr = -1; dr <= 1; dr++) {
+    const r = row + dr;
+    const v = (Y - r) * rowK;
+    for (let side = -1; side <= 1; side += 2) {
+      // From the top outer corner to the bottom middle, a little past the row
+      const ax = 0.5 + side * 0.4, ay = -0.16 * rowK;
+      const bx = 0.5 + side * 0.04, by = 1.16 * rowK;
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.hypot(dx, dy);
+      let t = ((u - ax) * dx + (v - ay) * dy) / (len * len);
+      t = Math.min(1, Math.max(0, t));
+      const px = ax + dx * t - u, py = ay + dy * t - v;
+      const rad = R * (0.72 + 0.38 * Math.sin(t * Math.PI));
+      const d = Math.hypot(px, py) / rad;
+      if (d >= 1) continue;
+      // Plump in the middle, sinking where it tucks under the next stitch
+      const tube = Math.sqrt(1 - d * d) * (0.5 + 0.5 * Math.sin(t * Math.PI));
+      if (tube <= best) continue;
+      best = tube;
+      const across = (px * dy - py * dx) / len / rad;
+      // Twisted plies: soft stripes slanting across the yarn
+      ply = 0.88 + 0.12 * Math.cos(((t * len) / R) * 1.7 * Math.PI + across * side * 2.2);
+      const k = hash2(col, r * 2 + (side > 0 ? 1 : 0));
+      tone = 0.94 + 0.12 * k;
+      ox = col + 0.5;
+      oy = r + 0.5;
+    }
+  }
+  return { h: best, ply, tone, ox, oy };
+}
+
+/**
+ * The sticker's outline as ordered pixels. Stray specks also have outlines,
+ * so trace from several starting points and keep the longest loop.
+ */
+function traceOutline(m: Uint8Array, w: number, h: number) {
+  let best: number[] = [];
+  const seen = new Uint8Array(w * h);
+  let tries = 0;
+  for (let i = 0; i < w * h && tries < 24; i++) {
+    if (!m[i] || seen[i] || (i % w > 0 && m[i - 1])) continue;
+    tries++;
+    const loop = traceFrom(m, w, h, i);
+    for (const j of loop) seen[j] = 1;
+    if (loop.length > best.length) best = loop;
+  }
+  return best;
+}
+
+/**
+ * Moore-neighbour trace starting at a pixel whose west neighbour is outside.
+ * Stops when it is back at the start having come from the same side
+ * (Jacob's stopping rule), so it walks the whole outline exactly once.
+ */
+function traceFrom(m: Uint8Array, w: number, h: number, start: number) {
+  const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+  const sx = start % w, sy = Math.floor(start / w);
+  let px = sx, py = sy;
+  let back = 4; // direction from the current pixel to the outside pixel we came from
+  const startBack = back;
+  const out: number[] = [start];
+  for (let step = 0; step < w * h * 2; step++) {
+    let moved = false;
+    for (let k = 1; k <= 8; k++) {
+      const d = (back + k) % 8;
+      const qx = px + DX[d], qy = py + DY[d];
+      if (!inside(qx, qy)) continue;
+      // The last outside neighbour we checked becomes the new backtrack
+      const pd = (back + k - 1) % 8;
+      const bx = px + DX[pd], by = py + DY[pd];
+      px = qx;
+      py = qy;
+      let nb = 0;
+      for (let e = 0; e < 8; e++) if (px + DX[e] === bx && py + DY[e] === by) nb = e;
+      back = nb;
+      moved = true;
+      break;
+    }
+    if (!moved) break;
+    if (px === sx && py === sy && back === startBack) break;
+    if (!(px === sx && py === sy)) out.push(py * w + px);
+  }
+  return out;
+}
+
+/**
+ * The knit finish. Drawn at the sticker's own size:
+ *  - chunky stockinette, about 34 stitches across, every stitch one yarn
+ *    colour taken from the art under it (so the picture becomes knitted
+ *    colourwork, not a print under a texture)
+ *  - deep dark gaps between legs and rows, twisted plies, a little fuzz
+ *  - a rolled edge all along the cut line: the knit curls over into a round
+ *    rib, its stitches turned to run along the outline, like a knitted patch
+ * Returns the matching normal map.
+ */
+function knitRecipe(canvas: HTMLCanvasElement, borderPx: number) {
+  const { width: w, height: h } = canvas;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const img = ctx.getImageData(0, 0, w, h);
+  const px = img.data;
+  const src = new Uint8ClampedArray(px);
+  const cw = Math.max(10, w / 48);
+  const rowK = 0.8;
+  const ch = cw * rowK;
+
+  // Half-size grid: outline, distance to it and position along it
+  const nw = Math.ceil(w / 2), nh = Math.ceil(h / 2);
+  const m = new Uint8Array(nw * nh);
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) m[y * nw + x] = px[(y * 2 * w + x * 2) * 4 + 3] >= 128 ? 1 : 0;
+  const loop = traceOutline(m, nw, nh);
+  const along = new Float32Array(nw * nh).fill(-1);
+  let acc = 0;
+  loop.forEach((i, k) => {
+    if (k > 0) {
+      const j = loop[k - 1];
+      acc += Math.hypot((i % nw) - (j % nw), Math.floor(i / nw) - Math.floor(j / nw));
+    }
+    along[i] = acc;
+  });
+  // Nearest outline pixel for every pixel (two-pass propagation)
+  const near = new Int32Array(nw * nh).fill(-1);
+  const dist = new Float32Array(nw * nh).fill(Infinity);
+  for (const i of loop) {
+    near[i] = i;
+    dist[i] = 0;
+  }
+  const visit = (x: number, y: number, dx: number, dy: number) => {
+    const sx = x + dx, sy = y + dy;
+    if (sx < 0 || sy < 0 || sx >= nw || sy >= nh) return;
+    const n = near[sy * nw + sx];
+    if (n < 0) return;
+    const d = Math.hypot(x - (n % nw), y - Math.floor(n / nw));
+    const i = y * nw + x;
+    if (d < dist[i]) {
+      dist[i] = d;
+      near[i] = n;
+    }
+  };
+  for (let y = 0; y < nh; y++)
+    for (let x = 0; x < nw; x++) {
+      visit(x, y, -1, 0); visit(x, y, 0, -1); visit(x, y, -1, -1); visit(x, y, 1, -1);
+    }
+  for (let y = nh - 1; y >= 0; y--)
+    for (let x = nw - 1; x >= 0; x--) {
+      visit(x, y, 1, 0); visit(x, y, 0, 1); visit(x, y, 1, 1); visit(x, y, -1, 1);
+    }
+
+  // The rolled edge: two or more rows of stitches curled over, wide enough
+  // to cover the sticker's border so the border itself is the knitted rib
+  const rows = Math.max(2, Math.round((borderPx + ch * 0.4) / (ch * 1.1)));
+  const band = Math.max(ch * 2.2, borderPx + ch * 0.4);
+  const height = new Float32Array(nw * nh);
+  const colourAt = (x: number, y: number, fx: number, fy: number) => {
+    const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
+    let j = (yi * w + xi) * 4;
+    if (src[j + 3] < 128) j = (Math.round(fy) * w + Math.round(fx)) * 4;
+    return j;
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (px[i + 3] < 128) continue;
+      const hi = Math.min(nh - 1, y >> 1) * nw + Math.min(nw - 1, x >> 1);
+      const d = dist[hi] * 2;
+      const n = near[hi];
+      let st: Stitch, ht: number, j: number, roll = 0;
+      if (n >= 0 && d < band) {
+        // Rolled edge: rows run along the outline, stitches follow it round
+        const a = d / band;
+        st = knitAt((along[n] * 2) / (cw * 1.15), a * rows, rowK);
+        roll = Math.pow(Math.sin(Math.PI * Math.min(1, a * 1.05)), 0.7);
+        ht = 0.35 * st.h + 1.1 * roll;
+        // Each edge stitch takes the colour right at the cut line
+        const ex = (n % nw) * 2, ey = Math.floor(n / nw) * 2;
+        j = colourAt(ex, ey, x, y);
+      } else {
+        st = knitAt(x / cw, y / ch, rowK);
+        ht = st.h;
+        j = colourAt(st.ox * cw, st.oy * ch, x, y);
+      }
+      const lit = smooth(0, 0.5, st.h);
+      let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
+      if (n >= 0 && d < band) shade *= 0.72 + 0.32 * roll;
+      // The fold where the roll turns under: a soft dark crease
+      else if (n >= 0 && d < band + ch * 0.5) shade *= 0.62 + 0.38 * smooth(band, band + ch * 0.5, d);
+      // Yarn fuzz: tiny fibres catching light, mostly over the gaps
+      const f = hash2(x, y);
+      shade *= 0.95 + 0.1 * f;
+      if (st.h < 0.25 && f > 0.93) shade = Math.max(shade, 0.7);
+      px[i] = Math.min(255, src[j] * shade);
+      px[i + 1] = Math.min(255, src[j + 1] * shade);
+      px[i + 2] = Math.min(255, src[j + 2] * shade);
+      if (!(x & 1) && !(y & 1)) height[hi] = ht;
+    }
+  ctx.putImageData(img, 0, 0);
+  return normalCanvas(height, nw, nh, 2.4);
 }

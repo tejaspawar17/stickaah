@@ -10,6 +10,7 @@ import {
   DropIcon,
   ImageSquareIcon,
   ScissorsIcon,
+  SlidersHorizontalIcon,
   XIcon,
   type Icon,
 } from "@phosphor-icons/react";
@@ -35,11 +36,12 @@ import { FloatingWindow } from "./floating-window";
  * sheet above the dock.
  */
 
-export type ToolId = "art" | "finish" | "cut" | "object" | "export";
+export type ToolId = "art" | "finish" | "adjust" | "cut" | "object" | "export";
 
 export const TOOLS: { id: ToolId; label: string; icon: Icon; key: string }[] = [
   { id: "art", label: "Art", icon: ImageSquareIcon, key: "U" },
   { id: "finish", label: "Finish", icon: DropIcon, key: "F" },
+  { id: "adjust", label: "Adjust", icon: SlidersHorizontalIcon, key: "D" },
   { id: "cut", label: "Cut", icon: ScissorsIcon, key: "C" },
   { id: "object", label: "Objects", icon: CubeIcon, key: "O" },
   { id: "export", label: "Export", icon: DownloadSimpleIcon, key: "S" },
@@ -181,9 +183,6 @@ function FinishTool({ compact }: { compact?: boolean }) {
         </div>
       ))}
     </RadioPrimitive.Root>
-    {finish === "stamp" && <StampStyleControl />}
-    {finish === "holo" && <HoloControls />}
-    <InflateControls />
     </div>
   );
 }
@@ -219,6 +218,22 @@ function HoloControls() {
           ))}
         </RadioPrimitive.Root>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The Adjust window: options for the chosen finish (holo film, stamp print)
+ * and Inflate, which works with every finish. Kept out of the Finish window
+ * so the picker stays a clean grid.
+ */
+function AdjustTool() {
+  const finish = useEditor((s) => s.finish);
+  return (
+    <div className="flex flex-col gap-3 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      {finish === "stamp" && <StampStyleControl />}
+      {finish === "holo" && <HoloControls />}
+      <InflateControls />
     </div>
   );
 }
@@ -481,6 +496,7 @@ function HqExport() {
 const TITLES: Record<ToolId, string> = {
   art: "Art",
   finish: "Finish",
+  adjust: "Adjust",
   cut: "Cut",
   object: "Stick it on",
   export: "Export",
@@ -505,6 +521,7 @@ function ToolWindow({ id, onClose, onAddArt, className, phone }: { id: ToolId; o
     >
       {id === "art" && <ArtTool onAddArt={onAddArt} />}
       {id === "finish" && <FinishTool compact={phone} />}
+      {id === "adjust" && <AdjustTool />}
       {id === "cut" && <CutTool />}
       {id === "object" && <ObjectTool />}
       {id === "export" && <ExportTool />}
@@ -517,6 +534,7 @@ const COLUMN: Record<ToolId, "left" | "right" | "center"> = {
   art: "left",
   cut: "left",
   finish: "right",
+  adjust: "left",
   object: "right",
   export: "center",
 };

@@ -175,7 +175,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
         const tile = await loadTile(finish as SurfaceKind);
         if (cancelled) return;
-        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind, tile));
+        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0));
         normal.anisotropy = 8;
         setSurface((old) => {
           old?.dispose();
