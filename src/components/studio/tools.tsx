@@ -18,7 +18,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
-import { HOLO_FILMS_SHOWN, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
+import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
@@ -201,16 +201,16 @@ function HoloControls() {
       <div role="group" aria-label="Holo film" className="flex flex-col gap-1">
         <span className="px-1.5 text-caption text-subtle">Holo film</span>
         <RadioPrimitive.Root aria-label="Holo film" value={film} onValueChange={(v) => setFilm(v as HoloFilm)} className="grid grid-cols-2 gap-1.5">
-          {HOLO_FILMS_SHOWN.map((f) => (
+          {HOLO_FILMS.map((f) => (
             <RadioPrimitive.Item key={f} value={f} className={OPTION_ITEM}>
               {HOLO_FILM_LABEL[f]}
             </RadioPrimitive.Item>
           ))}
         </RadioPrimitive.Root>
       </div>
-      <div role="group" aria-label="White ink" className="flex flex-col gap-1">
-        <span className="px-1.5 text-caption text-subtle">White ink</span>
-        <RadioPrimitive.Root aria-label="White ink" value={white} onValueChange={(v) => setWhite(v as HoloWhite)} className="grid grid-cols-2 gap-1.5">
+      <div role="group" aria-label="Border" className="flex flex-col gap-1">
+        <span className="px-1.5 text-caption text-subtle">Border</span>
+        <RadioPrimitive.Root aria-label="Border" value={white} onValueChange={(v) => setWhite(v as HoloWhite)} className="grid grid-cols-2 gap-1.5">
           {HOLO_WHITES.map((w) => (
             <RadioPrimitive.Item key={w} value={w} className={OPTION_ITEM}>
               {HOLO_WHITE_LABEL[w]}
@@ -369,12 +369,14 @@ function HoloPrintExport() {
   const finish = useEditor((s) => s.finish);
   const artSrc = useEditor((s) => s.artSrc);
   const holoWhite = useEditor((s) => s.holoWhite);
+  const borderMm = useEditor((s) => s.borderMm);
+  const smoothing = useEditor((s) => s.smoothing);
   const [busy, setBusy] = React.useState(false);
   if (finish !== "holo") return null;
   const run = async () => {
     setBusy(true);
     try {
-      const { colour, whiteInk } = await holoPrintFiles(artSrc, { mode: holoWhite });
+      const { colour, whiteInk } = await holoPrintFiles(artSrc, { mode: holoWhite, borderMm, smoothing });
       downloadBlob(colour, "stickaah-holo-colour.png");
       setTimeout(() => downloadBlob(whiteInk, "stickaah-holo-white-ink.png"), 400);
     } catch (e) {
@@ -389,7 +391,7 @@ function HoloPrintExport() {
         <DownloadSimpleIcon /> Holo vinyl print files
       </Button>
       <p className="text-caption text-subtle">
-        Colour artwork plus a white-ink mask (black = white ink). Print shops put white under the dark inks so they stay solid; the rest shows the holographic film.
+        Colour artwork plus a white-ink mask (black = white ink), both sticker size so they line up with the cut line SVG.
       </p>
     </div>
   );

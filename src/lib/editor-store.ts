@@ -74,7 +74,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   showArtwork: false,
   stampStyle: "engraved",
   holoFilm: "rainbow",
-  holoWhite: "darks",
+  holoWhite: "border",
   setHoloFilm: (holoFilm) => set({ holoFilm }),
   setHoloWhite: (holoWhite) => set({ holoWhite }),
   setStampStyle: (stampStyle) => set({ stampStyle }),

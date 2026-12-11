@@ -5,13 +5,11 @@
  * over one corner. The perforated paper edge is the stamp's border.
  */
 
-export const STAMP_STYLES = ["engraved", "halftone", "riso", "screen"] as const;
+export const STAMP_STYLES = ["engraved", "riso"] as const;
 export type StampStyle = (typeof STAMP_STYLES)[number];
 export const STAMP_STYLE_LABEL: Record<StampStyle, string> = {
   engraved: "Engraved",
-  halftone: "Halftone",
   riso: "Riso",
-  screen: "Screen print",
 };
 
 // Stamp size in sticker units (portrait, about 4:5)
@@ -101,7 +99,7 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const img = ctx.getImageData(r.x, r.y, r.w, r.h);
   const out = img.data;
-  const a = artPixels(art, r.w, r.h, style === "engraved" ? 0.02 : style === "riso" ? 0.2 : 0.1);
+  const a = artPixels(art, r.w, r.h, style === "engraved" ? 0.02 : 0.2);
   const [pr, pg, pb] = hex(PAPER);
   const n = r.w * r.h;
   // Art over paper, as luminance and colour
@@ -155,33 +153,7 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
         put(j, pr + (ir - pr) * ink, pg + (ig - pg) * ink, pb + (ib - pb) * ink);
       }
     }
-  } else if (style === "halftone") {
-    // Art in its own colours on a flat ink field, screened like process
-    // print: cyan, magenta and yellow dots at their own angles
-    const [br, bg, bb] = hex("#2f4fe0");
-    const pitch = W / 90, k = (2 * Math.PI) / pitch;
-    const angles = [15, 75, 0].map((d) => (d * Math.PI) / 180);
-    const cs = angles.map(Math.cos), sn = angles.map(Math.sin);
-    for (let y = 0, j = 0; y < H; y++) {
-      for (let x = 0; x < W; x++, j++) {
-        const t = alpha[j];
-        const rgb = [
-          col[j * 3] * t + br * (1 - t),
-          col[j * 3 + 1] * t + bg * (1 - t),
-          col[j * 3 + 2] * t + bb * (1 - t),
-        ];
-        const o = [pr, pg, pb];
-        for (let ch = 0; ch < 3; ch++) {
-          const ink = 1 - rgb[ch] / 255; // cyan, magenta, yellow coverage
-          const u = (x * cs[ch] + y * sn[ch]) * k, v = (y * cs[ch] - x * sn[ch]) * k;
-          const sc = (Math.cos(u) + Math.cos(v)) * 0.25 + 0.5;
-          const cover = Math.min(1, Math.max(0, (ink - (1 - sc)) * pitch * 0.6 + 0.5));
-          o[ch] *= 1 - cover * 0.95;
-        }
-        put(j, o[0], o[1], o[2]);
-      }
-    }
-  } else if (style === "riso") {
+  } else {
     // Laid out like a printed stamp: text bands on paper above and below,
     // a picture panel flooded with blue, the art in a second ink on top.
     // Grainy inks, slightly off register.
@@ -219,22 +191,6 @@ function printWindow(canvas: HTMLCanvasElement, r: Rect, art: HTMLImageElement |
           r0 *= 1 - inkB * (1 - second[0] / 255); g0 *= 1 - inkB * (1 - second[1] / 255); b0 *= 1 - inkB * (1 - second[2] / 255);
         }
         put(j, r0, g0, b0);
-      }
-    }
-  } else {
-    // Screen print: flat posterised colours on an ink field, with ink texture
-    const [br, bg, bb] = hex("#2f4fe0");
-    const steps = 4;
-    for (let y = 0, j = 0; y < H; y++) {
-      for (let x = 0; x < W; x++, j++) {
-        const t = alpha[j] > 0.5 ? 1 : 0;
-        const q = (v: number) => Math.round((v / 255) * (steps - 1)) / (steps - 1) * 255;
-        let R = t ? q(col[j * 3]) : br, G = t ? q(col[j * 3 + 1]) : bg, B = t ? q(col[j * 3 + 2]) : bb;
-        // Uneven ink: a few pinholes and a soft mottle
-        const pin = Math.random() < 0.012;
-        const mottle = 0.94 + Math.random() * 0.06;
-        if (pin) { R = pr; G = pg; B = pb; }
-        put(j, R * mottle, G * mottle, B * mottle);
       }
     }
   }

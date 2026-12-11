@@ -300,12 +300,6 @@ const HOLO_FILM_GLSL = /* glsl */ `
   float ang;
   float tight = 0.09; // how far off the plane of diffraction light still shows
   if (uHoloFilm == 1) {
-    // Sparkle: tiny flakes, each with its own grating direction
-    vec2 cell = floor(uv * 260.0);
-    float rnd = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-    ang = rnd * 6.2832;
-    tight = 0.03;
-  } else if (uHoloFilm == 2) {
     // Shattered glass: irregular shards (Voronoi cells), one direction each
     vec2 p = uv * 14.0;
     vec2 ip = floor(p);
@@ -318,10 +312,6 @@ const HOLO_FILM_GLSL = /* glsl */ `
     }
     ang = fract(sin(dot(id, vec2(41.3, 289.1))) * 15731.7) * 6.2832;
     tight = 0.06;
-  } else if (uHoloFilm == 3) {
-    // Spun: grating runs in circles round the centre, like a CD
-    vec2 q = uv - 0.5;
-    ang = atan(q.y, q.x) + 1.5708;
   } else {
     // Rainbow: slow swirl of grating directions plus fine micro-cells
     float swirl = sin(uv.x * 5.3 + sin(uv.y * 3.7) * 1.9) * 1.4 + cos(uv.y * 4.6 - uv.x * 2.9) * 1.2;
