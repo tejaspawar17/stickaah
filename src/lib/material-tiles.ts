@@ -520,12 +520,7 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
   // to cover the sticker's border so the border itself is the knitted rib
   const rows = Math.max(2, Math.round((borderPx + ch * 0.4) / (ch * 1.1)));
   const band = Math.max(ch * 2.2, borderPx + ch * 0.4);
-  // The rolled edge is knitted in the body's own yarn (like the star patch),
-  // not in the sticker's white border: for every point of the outline, take
-  // the art colour just inside the border, straight in from the edge.
   const rimLen = cw * 1.15;
-  const total = loop.length ? along[loop[loop.length - 1]] : 0;
-  const rimStitches = Math.max(1, Math.round(total / (rimLen / 2)));
   // The border's own colour, read along the cut line (white on most stickers)
   let br = 0, bg = 0, bb = 0;
   for (const i of loop) {
@@ -534,51 +529,9 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
   }
   const nl = Math.max(1, loop.length);
   br /= nl; bg /= nl; bb /= nl;
-  const isBorder = (j: number) => Math.abs(src[j] - br) + Math.abs(src[j + 1] - bg) + Math.abs(src[j + 2] - bb) < 60;
-  const raw: [number, number, number][] = [];
-  const inset = band + ch * 0.6;
-  for (let r = 0, k = 0; r < rimStitches; r++) {
-    // the outline pixel at the middle of this edge stitch
-    const target = ((r + 0.5) / rimStitches) * total;
-    while (k < loop.length - 1 && along[loop[k]] < target) k++;
-    const a = loop[Math.max(0, k - 4)], b = loop[Math.min(loop.length - 1, k + 4)];
-    const tx = (b % nw) - (a % nw), ty = Math.floor(b / nw) - Math.floor(a / nw);
-    const tl = Math.hypot(tx, ty) || 1;
-    const ex = (loop[k] % nw) * 2, ey = Math.floor(loop[k] / nw) * 2;
-    let pick = -1;
-    // Walk inward until we leave the border (concave spots need a longer walk)
-    for (const reach of [1, 1.5, 2.2, 3.2]) {
-      for (const sgn of [1, -1]) {
-        const qx = Math.round(ex + (-ty / tl) * sgn * inset * reach), qy = Math.round(ey + (tx / tl) * sgn * inset * reach);
-        if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
-        const j = (qy * w + qx) * 4;
-        if (src[j + 3] >= 128 && !isBorder(j)) {
-          pick = j;
-          break;
-        }
-      }
-      if (pick >= 0) break;
-    }
-    raw.push(pick >= 0 ? [src[pick], src[pick + 1], src[pick + 2]] : [-1, -1, -1]);
-  }
-  // Fill any misses from neighbours, then soften so the edge yarn changes
-  // colour gently, the way a knitter would switch yarn
-  for (let pass = 0; pass < 2; pass++)
-    raw.forEach((c, r) => {
-      if (c[0] >= 0) return;
-      const p = raw[(r - 1 + raw.length) % raw.length], q = raw[(r + 1) % raw.length];
-      raw[r] = p[0] >= 0 ? p : q;
-    });
-  const rimRGB = raw.map((_, r) => {
-    const acc = [0, 0, 0];
-    let nc = 0;
-    for (let o = -2; o <= 2; o++) {
-      const c = raw[(r + o + raw.length) % raw.length];
-      if (c[0] < 0) continue;
-      acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]; nc++;
-    }
-    return nc ? acc.map((v) => v / nc) : [br, bg, bb];
-  });
+  // The edge yarn is the border's own colour (white on most stickers):
+  // Tejas, 11 Dec, wants the star patch's way of stitching, in white
+  const edgeYarn = [br, bg, bb];
   const height = new Float32Array(nw * nh);
   const colourAt = (x: number, y: number, fx: number, fy: number) => {
     const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
@@ -602,18 +555,12 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
         roll = Math.pow(Math.sin(Math.PI * Math.min(1, a * 1.05)), 0.7);
         ht = 0.35 * st.h + 1.1 * roll;
         // Each edge stitch takes the colour right at the cut line
-        const r = Math.min(rimStitches - 1, Math.max(0, Math.floor((along[n] * 2) / rimLen) % rimStitches));
-        rgb = rimRGB[r];
+        rgb = edgeYarn;
         j = i;
       } else {
         st = knitAt(x / cw, y / ch, rowK);
         ht = st.h;
         j = colourAt(st.ox * cw, st.oy * ch, x, y);
-        // Bits of the white border left inside a tight curve get the edge yarn too
-        if (n >= 0 && d < band * 2.5 && isBorder(j)) {
-          const r = Math.min(rimStitches - 1, Math.max(0, Math.floor((along[n] * 2) / rimLen) % rimStitches));
-          rgb = rimRGB[r];
-        }
       }
       const lit = smooth(0, 0.5, st.h);
       let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
