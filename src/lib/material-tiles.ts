@@ -479,14 +479,35 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
   const m = new Uint8Array(nw * nh);
   for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) m[y * nw + x] = px[(y * 2 * w + x * 2) * 4 + 3] >= 128 ? 1 : 0;
   const loop = traceOutline(m, nw, nh);
-  const along = new Float32Array(nw * nh).fill(-1);
-  let acc = 0;
-  loop.forEach((i, k) => {
-    if (k > 0) {
-      const j = loop[k - 1];
-      acc += Math.hypot((i % nw) - (j % nw), Math.floor(i / nw) - Math.floor(j / nw));
+  // A smoothed copy of the outline (pixel steps averaged out), with its
+  // length so far and its direction at every point, so the edge stitches
+  // run along a clean curve instead of the jagged pixel edge
+  const L = loop.length;
+  const Sx = new Float32Array(L), Sy = new Float32Array(L), Tx = new Float32Array(L), Ty = new Float32Array(L), Sa = new Float32Array(L);
+  const SM = 6;
+  for (let k = 0; k < L; k++) {
+    let ax = 0, ay = 0;
+    for (let o = -SM; o <= SM; o++) {
+      const q = loop[(k + o + L) % L];
+      ax += q % nw;
+      ay += Math.floor(q / nw);
     }
-    along[i] = acc;
+    Sx[k] = ax / (2 * SM + 1);
+    Sy[k] = ay / (2 * SM + 1);
+  }
+  for (let k = 0; k < L; k++) {
+    const a = (k - 2 + L) % L, b = (k + 2) % L;
+    const tx = Sx[b] - Sx[a], ty = Sy[b] - Sy[a];
+    const tl = Math.hypot(tx, ty) || 1;
+    Tx[k] = tx / tl;
+    Ty[k] = ty / tl;
+    if (k > 0) Sa[k] = Sa[k - 1] + Math.hypot(Sx[k] - Sx[k - 1], Sy[k] - Sy[k - 1]);
+  }
+  const idxOf = new Int32Array(nw * nh).fill(-1);
+  const along = new Float32Array(nw * nh).fill(-1);
+  loop.forEach((i, k) => {
+    idxOf[i] = k;
+    along[i] = Sa[k];
   });
   // Nearest outline pixel for every pixel (two-pass propagation)
   const near = new Int32Array(nw * nh).fill(-1);
@@ -518,9 +539,19 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
 
   // The rolled edge: two or more rows of stitches curled over, wide enough
   // to cover the sticker's border so the border itself is the knitted rib
-  const rows = Math.max(2, Math.round((borderPx + ch * 0.4) / (ch * 1.1)));
+  // Which way the outline was traced: the edge stitches should point clockwise
+  let area = 0;
+  for (let k = 0; k < loop.length; k++) {
+    const p = loop[k], q = loop[(k + 1) % loop.length];
+    area += (p % nw) * Math.floor(q / nw) - (q % nw) * Math.floor(p / nw);
+  }
+  const travel = area >= 0 ? 1 : -1;
+  const total = L ? (Sa[L - 1] + Math.hypot(Sx[0] - Sx[L - 1], Sy[0] - Sy[L - 1])) * 2 : 1;
   const band = Math.max(ch * 2.2, borderPx + ch * 0.4);
-  const rimLen = cw * 1.15;
+  // Edge stitches: one chain of big V stitches as wide as the band, a whole
+  // number of them round the outline so the chain closes without a seam
+  const rimLen = band * 0.82;
+  const rimCount = Math.max(6, Math.round(total / rimLen));
   // The border's own colour, read along the cut line (white on most stickers)
   let br = 0, bg = 0, bb = 0;
   for (const i of loop) {
@@ -544,16 +575,26 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
       const i = (y * w + x) * 4;
       if (px[i + 3] < 128) continue;
       const hi = Math.min(nh - 1, y >> 1) * nw + Math.min(nw - 1, x >> 1);
-      const d = dist[hi] * 2;
       const n = near[hi];
+      // Distance to the smoothed outline and position along it, in pixels
+      let d = dist[hi] * 2, sPos = 0;
+      if (n >= 0 && d < band * 1.5) {
+        const k = idxOf[n];
+        const qx = x / 2 - Sx[k], qy = y / 2 - Sy[k];
+        sPos = (((Sa[k] + qx * Tx[k] + qy * Ty[k]) * 2) % total + total) % total;
+        d = Math.abs(qx * Ty[k] - qy * Tx[k]) * 2;
+      }
       let st: Stitch, ht: number, j: number, roll = 0;
       let rgb: number[] | null = null;
       if (n >= 0 && d < band) {
         // Rolled edge: rows run along the outline, stitches follow it round
         const a = d / band;
-        st = knitAt((along[n] * 2) / rimLen, a * rows, rowK);
-        roll = Math.pow(Math.sin(Math.PI * Math.min(1, a * 1.05)), 0.7);
-        ht = 0.35 * st.h + 1.1 * roll;
+        // Like a knitted cord laid along the cut: the column of Vs runs along
+        // the outline (clockwise), its width spans the band
+        const sAlong = (sPos / total) * rimCount;
+        st = knitAt(0.03 + a * 0.94, (travel > 0 ? sAlong : rimCount - sAlong) * (1 / rowK) * 0.82, rowK);
+        roll = Math.pow(Math.sin(Math.PI * Math.min(1, a)), 0.6);
+        ht = 0.55 * st.h + 1.3 * roll;
         // Each edge stitch takes the colour right at the cut line
         rgb = edgeYarn;
         j = i;
@@ -564,7 +605,7 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
       }
       const lit = smooth(0, 0.5, st.h);
       let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
-      if (n >= 0 && d < band) shade *= 0.72 + 0.32 * roll;
+      if (n >= 0 && d < band) shade *= 0.55 + 0.5 * roll;
       // The fold where the roll turns under: a soft dark crease
       else if (n >= 0 && d < band + ch * 0.5) shade *= 0.62 + 0.38 * smooth(band, band + ch * 0.5, d);
       // Yarn fuzz: tiny fibres catching light, mostly over the gaps
