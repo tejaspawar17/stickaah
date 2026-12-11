@@ -170,7 +170,7 @@ export function dieCutOutline(
   for (let i = 0; i < w * h; i++) art[i] = alpha[i] > 100 ? 1 : 0;
   const B = border / cell;
   // Arc radius: how wide a gap gets bridged by a round arc
-  const R = B * (0.25 + 3.5 * smooth);
+  const R = B * (0.1 + 0.8 * smooth);
   const out = distance(art, w, h);
   const grown = new Uint8Array(w * h);
   const outside = new Uint8Array(w * h);

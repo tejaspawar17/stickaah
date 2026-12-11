@@ -250,7 +250,7 @@ function drawDieCut(
   // notches, smoothed curve. Worked out at 2 cells per sticker unit.
   // The grid margin must fit the grown shape (border + arc radius) or the
   // arcs get clipped at the grid edge.
-  const CELLS = 2, M = Math.ceil(border * (1.3 + 3.5 * smooth)) + 8;
+  const CELLS = 2, M = Math.ceil(border * (1.2 + 1.6 * smooth)) + 8;
   const gw = Math.ceil((STICKER_W + M * 2) * CELLS), gh = Math.ceil((STICKER_H + M * 2) * CELLS);
   const g = document.createElement("canvas");
   g.width = gw;
