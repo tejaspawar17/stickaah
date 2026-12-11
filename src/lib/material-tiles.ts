@@ -258,7 +258,7 @@ export function imageData(img: HTMLImageElement) {
 }
 
 export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null, borderPx = 0, knitAcross = 50) {
-  if (kind === "knit") return knitRecipe(canvas, borderPx, knitAcross);
+  if (kind === "knit") return knitRecipe(canvas, borderPx, knitAcross, tile ?? null);
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -463,7 +463,12 @@ function traceFrom(m: Uint8Array, w: number, h: number, start: number) {
  *    rib, its stitches turned to run along the outline, like a knitted patch
  * Returns the matching normal map.
  */
-function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number) {
+/**
+ * `cord` is the knitted cord baked in Blender (real yarn tubes, twisted
+ * plies): `cells` stitches along its length, one cord across its height.
+ * Without it the edge falls back to the drawn stitches.
+ */
+function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number, cord: BakedTile | null) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -550,7 +555,8 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
   const band = Math.max(ch * 2.2, borderPx + ch * 0.4);
   // Edge stitches: one chain of big V stitches as wide as the band, a whole
   // number of them round the outline so the chain closes without a seam
-  const rimLen = band * 0.82;
+  const rimLen = cord ? band * 0.5 : band * 0.82;
+  const cordH = cord ? tileReader(cord.height) : null, cordS = cord ? tileReader(cord.shade) : null;
   const rimCount = Math.max(6, Math.round(total / rimLen));
   // The border's own colour, read along the cut line (white on most stickers)
   let br = 0, bg = 0, bb = 0;
@@ -586,15 +592,27 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
       }
       let st: Stitch, ht: number, j: number, roll = 0;
       let rgb: number[] | null = null;
+      let cordShade = -1;
       if (n >= 0 && d < band) {
         // Rolled edge: rows run along the outline, stitches follow it round
         const a = d / band;
         // Like a knitted cord laid along the cut: the column of Vs runs along
         // the outline (clockwise), its width spans the band
         const sAlong = (sPos / total) * rimCount;
-        st = knitAt(0.03 + a * 0.94, (travel > 0 ? sAlong : rimCount - sAlong) * (1 / rowK) * 0.82, rowK);
-        roll = Math.pow(Math.sin(Math.PI * Math.min(1, a)), 0.6);
-        ht = 0.55 * st.h + 1.3 * roll;
+        const along2 = travel > 0 ? sAlong : rimCount - sAlong;
+        if (cordH && cordS && cord) {
+          // Sample the baked cord: its length runs along the outline
+          const u = along2 / cord.cells, v = 0.04 + a * 0.92;
+          const hc = cordH(u, v), sc = cordS(u, v);
+          st = { h: hc, ply: 1, tone: 1, ox: 0, oy: 0 };
+          roll = 1;
+          ht = hc * 2.2;
+          cordShade = 0.42 + 0.66 * sc;
+        } else {
+          st = knitAt(0.03 + a * 0.94, along2 * (1 / rowK) * 0.82, rowK);
+          roll = Math.pow(Math.sin(Math.PI * Math.min(1, a)), 0.6);
+          ht = 0.55 * st.h + 1.3 * roll;
+        }
         // Each edge stitch takes the colour right at the cut line
         rgb = edgeYarn;
         j = i;
@@ -605,7 +623,8 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number)
       }
       const lit = smooth(0, 0.5, st.h);
       let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
-      if (n >= 0 && d < band) shade *= 0.55 + 0.5 * roll;
+      if (cordShade >= 0) shade = cordShade;
+      else if (n >= 0 && d < band) shade *= 0.55 + 0.5 * roll;
       // The fold where the roll turns under: a soft dark crease
       else if (n >= 0 && d < band + ch * 0.5) shade *= 0.62 + 0.38 * smooth(band, band + ch * 0.5, d);
       // Yarn fuzz: tiny fibres catching light, mostly over the gaps

@@ -39,6 +39,11 @@ const BAKED_TILES: Partial<Record<SurfaceKind, { cells: number; holeBelow?: numb
   mesh: { cells: 4, holeBelow: 0.12 },
 };
 async function loadTile(kind: SurfaceKind): Promise<BakedTile | null> {
+  if (kind === "knit") {
+    // The knitted cord for the border, baked in Blender (scripts/cordbake.py)
+    const [h, s] = await Promise.all([loadImage("/textures/bakes/cord_height.png"), loadImage("/textures/bakes/cord_shade.jpg")]);
+    return h && s ? { height: imageData(h), shade: imageData(s), cells: 8 } : null;
+  }
   const spec = BAKED_TILES[kind];
   if (!spec) return null;
   const [h, s] = await Promise.all([
