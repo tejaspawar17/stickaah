@@ -569,6 +569,7 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number,
   // The edge yarn is the border's own colour (white on most stickers):
   // Tejas, 11 Dec, wants the star patch's way of stitching, in white
   const edgeYarn = [br, bg, bb];
+  const isBorder = (j: number) => Math.abs(src[j] - br) + Math.abs(src[j + 1] - bg) + Math.abs(src[j + 2] - bb) < 50;
   const height = new Float32Array(nw * nh);
   const colourAt = (x: number, y: number, fx: number, fy: number) => {
     const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
@@ -620,13 +621,29 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number,
         st = knitAt(x / cw, y / ch, rowK);
         ht = st.h;
         j = colourAt(st.ox * cw, st.oy * ch, x, y);
+        // White border left in a tight curve (beyond the cord): knit it in the
+        // art colour found further in, straight away from the edge
+        if (n >= 0 && d < band * 1.8 && isBorder(j)) {
+          const ex = (n % nw) * 2, ey = Math.floor(n / nw) * 2;
+          const dl = Math.hypot(x - ex, y - ey) || 1;
+          for (let t = d + ch; t < d + band * 4; t += ch * 0.5) {
+            const qx = Math.round(ex + ((x - ex) / dl) * t), qy = Math.round(ey + ((y - ey) / dl) * t);
+            if (qx < 0 || qy < 0 || qx >= w || qy >= h) break;
+            const q = (qy * w + qx) * 4;
+            if (src[q + 3] >= 128 && !isBorder(q)) {
+              j = q;
+              break;
+            }
+          }
+        }
       }
       const lit = smooth(0, 0.5, st.h);
       let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
       if (cordShade >= 0) shade = cordShade;
       else if (n >= 0 && d < band) shade *= 0.55 + 0.5 * roll;
       // The fold where the roll turns under: a soft dark crease
-      else if (n >= 0 && d < band + ch * 0.5) shade *= 0.62 + 0.38 * smooth(band, band + ch * 0.5, d);
+      // Soft shadow of the raised cord on the knit just inside it
+      else if (n >= 0 && d < band * 1.9) shade *= 0.5 + 0.5 * smooth(band, band * 1.9, d);
       // Yarn fuzz: tiny fibres catching light, mostly over the gaps
       const f = hash2(x, y);
       shade *= 0.95 + 0.1 * f;
@@ -637,5 +654,30 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number,
       if (!(x & 1) && !(y & 1)) height[hi] = ht;
     }
   ctx.putImageData(img, 0, 0);
-  return normalCanvas(height, nw, nh, 2.4);
+  // The path for the raised 3D cord: the smoothed outline moved in by half
+  // the band, in canvas pixels, about every 4 px
+  const path: number[] = [];
+  for (let k = 0; k < L; k += 2) {
+    const nx = -Ty[k], ny = Tx[k];
+    const off = band / 4; // half-res pixels
+    let sx = Sx[k] + nx * off, sy = Sy[k] + ny * off;
+    const xi = Math.round(sx), yi = Math.round(sy);
+    if (!(xi >= 0 && yi >= 0 && xi < nw && yi < nh && m[yi * nw + xi])) {
+      sx = Sx[k] - nx * off;
+      sy = Sy[k] - ny * off;
+    }
+    path.push(sx * 2, sy * 2);
+  }
+  return Object.assign(normalCanvas(height, nw, nh, 2.4), { knitCord: { path, band, w, h } });
+}
+
+/** The raised cord's path (canvas px, x,y pairs, closed) and width, set by the knit recipe. */
+export type KnitCord = { path: number[]; band: number; w: number; h: number };
+
+/** A normal map (canvas) from a grey height image, wrapping at the edges. */
+export function heightImageToNormal(img: HTMLImageElement, strength: number) {
+  const d = imageData(img);
+  const h = new Float32Array(d.width * d.height);
+  for (let i = 0; i < h.length; i++) h[i] = d.data[i * 4] / 255;
+  return normalCanvas(h, d.width, d.height, strength);
 }

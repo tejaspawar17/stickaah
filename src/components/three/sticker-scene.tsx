@@ -31,7 +31,7 @@ import {
   useScanMaps,
 } from "./finish-material";
 import { inflateField, inflateGeometry, type InflateField } from "@/lib/inflate";
-import { imageData, surfaceRecipe, type BakedTile, type SurfaceKind } from "@/lib/material-tiles";
+import { heightImageToNormal, imageData, surfaceRecipe, type BakedTile, type KnitCord, type SurfaceKind } from "@/lib/material-tiles";
 
 /** Tiles baked in Blender for the art-aligned patterns (see public/textures/bakes). */
 /** Knit is now drawn in code (see material-tiles.ts); its Blender bake is kept but unused. */
@@ -124,6 +124,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const [surface, setSurface] = React.useState<THREE.Texture | null>(null);
   const [puff, setPuff] = React.useState<ReturnType<typeof puffField> | null>(null);
   const [inflated, setInflated] = React.useState<InflateField | null>(null);
+  const [cord, setCord] = React.useState<KnitCord | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
@@ -181,13 +182,18 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
         const tile = await loadTile(finish as SurfaceKind);
         if (cancelled) return;
-        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0, knitAcross(knitSize)));
+        const recipeOut: HTMLCanvasElement & { knitCord?: KnitCord } = surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0, knitAcross(knitSize));
+        const normal = new THREE.CanvasTexture(recipeOut);
+        setCord(recipeOut.knitCord ?? null);
         normal.anisotropy = 8;
         setSurface((old) => {
           old?.dispose();
           return normal;
         });
-      } else setSurface(null);
+      } else {
+        setSurface(null);
+        setCord(null);
+      }
       // Holo: which parts get white ink under the print (no film there)
       if (finish === "holo") {
         const mask = new THREE.CanvasTexture(holoWhiteMask(state.canvas, layout, art, holoWhite));
@@ -213,7 +219,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       cancelled = true;
     };
   }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate, knitSize]);
-  return { texture: state.tex, aspect, surface, puff, inflated };
+  return { texture: state.tex, aspect, surface, puff, inflated, cord };
 }
 
 /** Material settings for a finish, plus the art-aligned surface normal if it has one. */
@@ -269,6 +275,85 @@ function Fuzz({ w, h, texture, fuzz, geometry }: { w: number; h: number; texture
 }
 
 /**
+ * The knit border as real geometry (Tejas, 11 Dec): a soft cream tube laid
+ * along the outline, raised above the knit so it catches light and casts a
+ * shadow. Its surface is the knitted cord baked in Blender
+ * (scripts/cordbake.py): colour from the shade bake, bumps from the height.
+ */
+function useCordMaps() {
+  const [maps, setMaps] = React.useState<{ map: THREE.Texture; normal: THREE.Texture } | null>(null);
+  React.useEffect(() => {
+    let off = false;
+    Promise.all([loadImage("/textures/bakes/cord_albedo.jpg"), loadImage("/textures/bakes/cord_height.png")]).then(([s, h]) => {
+      if (off || !s || !h) return;
+      const map = new THREE.Texture(s);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const normal = new THREE.CanvasTexture(heightImageToNormal(h, 6));
+      for (const t of [map, normal]) {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 8;
+        t.needsUpdate = true;
+      }
+      setMaps({ map, normal });
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+  return maps;
+}
+
+function RaisedCord({ cord, w, h }: { cord: KnitCord; w: number; h: number }) {
+  const maps = useCordMaps();
+  const k = w / cord.w; // canvas px -> world units
+  const radius = cord.band * 0.6 * k; // a little fuller than the border, like a stuffed cord
+  const geo = React.useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < cord.path.length; i += 2) {
+      pts.push(new THREE.Vector3((cord.path[i] - cord.w / 2) * k, (cord.h / 2 - cord.path[i + 1]) * k, 0));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+    const segs = Math.max(200, Math.round(curve.getLength() / (radius * 0.25)));
+    const g = new THREE.TubeGeometry(curve, segs, radius, 20, true);
+    // Squash it into a plump rope that sits on the sticker, not a full pipe
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.max(-radius * 0.2, pos.getZ(i)) * 0.8 + radius * 0.35);
+    g.computeVertexNormals();
+    g.userData.length = curve.getLength();
+    return g;
+  }, [cord, k, radius]);
+  React.useEffect(() => () => geo.dispose(), [geo]);
+  const props = React.useMemo(() => {
+    if (!maps) return null;
+    // 8 stitches per tile; a stitch is half the cord's width long. Around the
+    // tube, the tile's width covers the top half of the circle
+    const stitches = geo.userData.length / (radius * 1.5);
+    const map = maps.map.clone(), normal = maps.normal.clone();
+    for (const t of [map, normal]) {
+      t.repeat.set(Math.round(stitches / 8), 2);
+      t.offset.set(0, 0); // the tile's middle sits on the top of the tube
+      t.needsUpdate = true;
+    }
+    return { map, normal };
+  }, [maps, geo, radius]);
+  if (!props) return null;
+  return (
+    <mesh geometry={geo} castShadow>
+      <meshPhysicalMaterial
+        map={props.map}
+        normalMap={props.normal}
+        normalScale={new THREE.Vector2(1.2, 1.2)}
+        color="#fffaf0"
+        roughness={0.95}
+        sheen={1}
+        sheenRoughness={0.6}
+        sheenColor={new THREE.Color("#ffffff")}
+      />
+    </mesh>
+  );
+}
+
+/**
  * Studio lighting for print finishes. No point light: a point light makes a
  * hard white hotspot on gloss. Instead a soft key light gives the shading,
  * and wide soft strips in the environment give the long, sliding sheen you
@@ -308,7 +393,7 @@ function Lights({ finish }: { finish: Finish }) {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const { texture, aspect, surface, puff, inflated } = useStickerTexture(borderMm, finish);
+  const { texture, aspect, surface, puff, inflated, cord } = useStickerTexture(borderMm, finish);
   const inflate = useEditor((s) => s.inflate);
   const puffiness = useEditor((s) => s.puffiness) / 100;
   const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
@@ -357,6 +442,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   const domed = cushion?.front ?? domedPuff;
   return (
     <group ref={group}>
+      {cord && <RaisedCord cord={cord} w={w} h={h} />}
       {body.fuzz && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} geometry={domed} />}
       {cushion && (
         <mesh geometry={cushion.back}>
