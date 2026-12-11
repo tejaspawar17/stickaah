@@ -30,11 +30,12 @@ import {
   useFinishMaps,
   useScanMaps,
 } from "./finish-material";
+import { inflateField, inflateGeometry, type InflateField } from "@/lib/inflate";
 import { imageData, surfaceRecipe, type BakedTile, type SurfaceKind } from "@/lib/material-tiles";
 
 /** Tiles baked in Blender for the art-aligned patterns (see public/textures/bakes). */
+/** Knit is now drawn in code (see material-tiles.ts); its Blender bake is kept but unused. */
 const BAKED_TILES: Partial<Record<SurfaceKind, { cells: number; holeBelow?: number }>> = {
-  knit: { cells: 8 },
   mesh: { cells: 4, holeBelow: 0.12 },
 };
 async function loadTile(kind: SurfaceKind): Promise<BakedTile | null> {
@@ -102,6 +103,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const smoothing = useEditor((s) => s.smoothing);
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
+  const inflate = useEditor((s) => s.inflate);
   React.useEffect(() => {
     HOLO_UNIFORMS.uHoloFilm.value = HOLO_FILMS.indexOf(holoFilm);
   }, [holoFilm]);
@@ -115,6 +117,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const [aspect, setAspect] = React.useState(1);
   const [surface, setSurface] = React.useState<THREE.Texture | null>(null);
   const [puff, setPuff] = React.useState<ReturnType<typeof puffField> | null>(null);
+  const [inflated, setInflated] = React.useState<InflateField | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
@@ -187,6 +190,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         HOLO_UNIFORMS.uHasWhite.value = holoWhite === "none" ? 0 : 1;
       }
       setPuff(PUFF[finish] ? puffField(state.canvas) : null);
+      setInflated(inflate ? inflateField(state.canvas) : null);
       // A resized canvas needs a fresh GPU texture, not an in-place update
       const size = `${state.canvas.width}x${state.canvas.height}`;
       if (state.tex.userData.size !== size) {
@@ -202,8 +206,8 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc]);
-  return { texture: state.tex, aspect, surface, puff };
+  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate]);
+  return { texture: state.tex, aspect, surface, puff, inflated };
 }
 
 /** Material settings for a finish, plus the art-aligned surface normal if it has one. */
@@ -298,7 +302,10 @@ function Lights({ finish }: { finish: Finish }) {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const { texture, aspect, surface, puff } = useStickerTexture(borderMm, finish);
+  const { texture, aspect, surface, puff, inflated } = useStickerTexture(borderMm, finish);
+  const inflate = useEditor((s) => s.inflate);
+  const puffiness = useEditor((s) => s.puffiness) / 100;
+  const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
   const props = useFinishProps(finish, texture, surface);
   const body = finishBody(finish);
   const viewport = useThree((st) => st.viewport);
@@ -331,12 +338,26 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
 
   const layers = body.layers;
   const amount = PUFF[finish] ?? 0;
-  const domed = React.useMemo(() => (puff && amount ? puffGeometry(w, h, puff, amount) : null), [puff, amount, w, h]);
-  React.useEffect(() => () => domed?.dispose(), [domed]);
+  const cushion = React.useMemo(
+    () => (inflate && inflated ? { front: inflateGeometry(w, h, inflated, puffiness, seamWrinkles), back: inflateGeometry(w, h, inflated, puffiness, seamWrinkles, true) } : null),
+    [inflate, inflated, puffiness, seamWrinkles, w, h],
+  );
+  React.useEffect(() => () => {
+    cushion?.front.dispose();
+    cushion?.back.dispose();
+  }, [cushion]);
+  const domedPuff = React.useMemo(() => (!cushion && puff && amount ? puffGeometry(w, h, puff, amount) : null), [cushion, puff, amount, w, h]);
+  React.useEffect(() => () => domedPuff?.dispose(), [domedPuff]);
+  const domed = cushion?.front ?? domedPuff;
   return (
     <group ref={group}>
       {body.fuzz && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} geometry={domed} />}
-      {Array.from({ length: layers }, (_, i) => (
+      {cushion && (
+        <mesh geometry={cushion.back}>
+          <meshStandardMaterial alphaMap={texture} alphaTest={0.5} color={body.edge} roughness={0.95} side={THREE.BackSide} />
+        </mesh>
+      )}
+      {Array.from({ length: cushion ? 1 : layers }, (_, i) => (
         <mesh key={i} position-z={-i * body.gap} geometry={i === 0 && domed ? domed : undefined}>
           {!(i === 0 && domed) && <planeGeometry args={[w, h]} />}
           {i === 0 ? (

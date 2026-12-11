@@ -205,24 +205,69 @@ function pattern(kind: SurfaceKind, w: number): Pattern {
       },
     };
   }
-  // Knit jersey: columns of V-shaped loops, with a light heather thread
-  const pitch = Math.max(10, w / 52);
+  return knitPattern(w);
+}
+
+/**
+ * Knit jersey (stockinette), drawn in code. Each stitch is a V made of two
+ * yarn legs; every leg is a round tube of twisted plies that tucks under the
+ * stitch above and below. The colour goes dark in the gaps between legs and
+ * rows (not just a bump), so the knit still reads when the light is flat.
+ * About 60 stitches across the sticker: small, but readable at normal zoom.
+ */
+function knitPattern(w: number): Pattern {
+  const pitch = Math.max(9, w / 56);
+  const cw = pitch, ch = pitch * 0.78;
+  const R = 0.235; // yarn radius, in stitch widths
+  // One leg: from the top outer corner down to the middle of the V
+  const legs = [
+    { x0: 0.08, x1: 0.5, side: -1 },
+    { x0: 0.92, x1: 0.5, side: 1 },
+  ];
+  const hash = (a: number, b: number) => {
+    let n = (a * 374761393 + b * 668265263) | 0;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
   return {
     pitch,
-    strength: 2.6,
+    strength: 2.2,
     at: (x, y) => {
-      const cw = pitch, ch = pitch * 0.82;
       const col = Math.floor(x / cw), row = Math.floor(y / ch);
-      const u = x / cw - col, v = y / ch - row;
-      const leg = (cx: number) => {
-        const d = Math.abs(u - cx) / 0.24;
-        return d < 1 ? Math.sqrt(1 - d * d) : 0;
-      };
-      const left = leg(0.5 - 0.42 * (1 - v)), right = leg(0.5 + 0.42 * (1 - v));
-      const h = Math.max(left, right) * (0.75 + 0.25 * Math.sin(v * Math.PI));
-      const fleck = ((col * 73856093) ^ (row * 19349663)) & 7;
-      const heather = fleck === 0 ? 1.12 : fleck === 1 ? 0.92 : 1;
-      return { h, hole: false, shade: (0.55 + 0.45 * h) * heather };
+      let best = 0, ply = 1, heather = 1;
+      // The legs of this stitch and the rows above and below overlap this pixel
+      for (let dr = -1; dr <= 1; dr++) {
+        const r = row + dr;
+        const u = x / cw - col;
+        const v = (y / ch - r) * (ch / cw); // in stitch widths, from the top of row r
+        const tall = 1.32 * (ch / cw); // a leg runs a little past its own row
+        for (const L of legs) {
+          const ax = L.x0, ay = -0.12 * (ch / cw), bx = L.x1, by = ay + tall;
+          const dx = bx - ax, dy = by - ay;
+          const len2 = dx * dx + dy * dy;
+          let t = ((u - ax) * dx + (v - ay) * dy) / len2;
+          t = Math.min(1, Math.max(0, t));
+          const px = ax + dx * t - u, py = ay + dy * t - v;
+          // Legs swell in the middle and thin where they tuck under the next row
+          const rad = R * (0.78 + 0.32 * Math.sin(t * Math.PI));
+          const d = Math.hypot(px, py) / rad;
+          if (d >= 1) continue;
+          const tube = Math.sqrt(1 - d * d) * (0.55 + 0.45 * Math.sin(t * Math.PI));
+          if (tube > best) {
+            best = tube;
+            // Twisted plies: fine stripes slanting across the yarn
+            const along = t * Math.sqrt(len2) / R;
+            const across = (px * dy - py * dx) / Math.sqrt(len2) / rad;
+            ply = 0.86 + 0.14 * Math.cos((along * 1.6 + across * L.side * 1.2) * Math.PI);
+            const k = hash(col, r * 2 + (L.side > 0 ? 1 : 0));
+            heather = k < 0.12 ? 1.1 : k > 0.9 ? 0.9 : 1;
+          }
+        }
+      }
+      // Gaps between legs and rows go deep and dark
+      const lit = smooth(0, 0.55, best);
+      const shade = (0.3 + 0.7 * lit) * (best > 0 ? ply : 1) * heather;
+      return { h: best, hole: false, shade };
     },
   };
 }

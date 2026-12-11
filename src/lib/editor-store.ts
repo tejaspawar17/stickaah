@@ -49,6 +49,13 @@ type EditorState = {
   stampStyle: StampStyle;
   holoFilm: HoloFilm;
   holoWhite: HoloWhite;
+  /** Inflate: the sticker becomes a sewn cushion. Two plain sliders, 0..100. */
+  inflate: boolean;
+  puffiness: number;
+  seamWrinkles: number;
+  setInflate: (on: boolean) => void;
+  setPuffiness: (v: number) => void;
+  setSeamWrinkles: (v: number) => void;
   setHoloFilm: (film: HoloFilm) => void;
   setHoloWhite: (white: HoloWhite) => void;
   setStampStyle: (style: StampStyle) => void;
@@ -75,6 +82,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   stampStyle: "engraved",
   holoFilm: "rainbow",
   holoWhite: "border",
+  inflate: false,
+  puffiness: 60,
+  seamWrinkles: 40,
+  setInflate: (inflate) => set({ inflate }),
+  setPuffiness: (puffiness) => set({ puffiness }),
+  setSeamWrinkles: (seamWrinkles) => set({ seamWrinkles }),
   setHoloFilm: (holoFilm) => set({ holoFilm }),
   setHoloWhite: (holoWhite) => set({ holoWhite }),
   setStampStyle: (stampStyle) => set({ stampStyle }),

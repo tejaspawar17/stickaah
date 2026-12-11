@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { RadioGroup as RadioPrimitive } from "radix-ui";
+import { RadioGroup as RadioPrimitive, Switch as SwitchPrimitive } from "radix-ui";
 import {
   ArrowCounterClockwiseIcon,
   CubeIcon,
@@ -183,6 +183,7 @@ function FinishTool({ compact }: { compact?: boolean }) {
     </RadioPrimitive.Root>
     {finish === "stamp" && <StampStyleControl />}
     {finish === "holo" && <HoloControls />}
+    <InflateControls />
     </div>
   );
 }
@@ -218,6 +219,42 @@ function HoloControls() {
           ))}
         </RadioPrimitive.Root>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Inflate, for every finish. Deliberately small: one switch and two plain
+ * sliders, instead of pressure, stiffness, seam pull and quilting settings.
+ */
+function InflateControls() {
+  const s = useEditor();
+  return (
+    <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-3">
+      <label className="flex items-center justify-between gap-3 px-1.5">
+        <span className="flex flex-col">
+          <span className="text-footnote text-foreground">Inflate</span>
+          <span className="text-caption text-subtle">Puff it up like a sewn cushion</span>
+        </span>
+        <SwitchPrimitive.Root
+          checked={s.inflate}
+          onCheckedChange={s.setInflate}
+          aria-label="Inflate"
+          className="relative h-5 w-9 shrink-0 cursor-pointer rounded-full bg-surface-field shadow-[inset_0_0_0_1px_var(--border-hairline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] data-[state=checked]:bg-[var(--chip-selected-ring)]"
+        >
+          <SwitchPrimitive.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow transition-transform duration-200 ease-[var(--ease-standard)] data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-black" />
+        </SwitchPrimitive.Root>
+      </label>
+      {s.inflate && (
+        <>
+          <Row label="Puffiness" value={`${s.puffiness}%`}>
+            <Slider size="sm" aria-label="Puffiness" min={10} max={100} step={5} value={[s.puffiness]} onValueChange={([v]) => s.setPuffiness(v)} />
+          </Row>
+          <Row label="Seam wrinkles" value={`${s.seamWrinkles}%`}>
+            <Slider size="sm" aria-label="Seam wrinkles" min={0} max={100} step={5} value={[s.seamWrinkles]} onValueChange={([v]) => s.setSeamWrinkles(v)} />
+          </Row>
+        </>
+      )}
     </div>
   );
 }

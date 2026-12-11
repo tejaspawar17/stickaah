@@ -141,7 +141,7 @@ export function finishBody(finish: Finish): FinishBody {
 
 /** Finishes whose pattern is cut into the art at its own size (holes, loops). */
 export const SURFACE_FINISHES = ["perforated", "mesh", "knit"] as const;
-export const SURFACE_NORMAL_SCALE: Partial<Record<Finish, number>> = { perforated: 0.8, mesh: 1.1, knit: 1.6 };
+export const SURFACE_NORMAL_SCALE: Partial<Record<Finish, number>> = { perforated: 0.8, mesh: 1.1, knit: 1.2 };
 
 function proceduralProps(
   finish: Finish,
