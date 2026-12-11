@@ -11,7 +11,7 @@ import {
   OrbitControls,
   RoundedBox,
 } from "@react-three/drei";
-import { useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { knitAcross, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
@@ -104,6 +104,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
   const inflate = useEditor((s) => s.inflate);
+  const knitSize = useEditor((s) => s.knitSize);
   React.useEffect(() => {
     HOLO_UNIFORMS.uHoloFilm.value = HOLO_FILMS.indexOf(holoFilm);
   }, [holoFilm]);
@@ -175,7 +176,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
         const tile = await loadTile(finish as SurfaceKind);
         if (cancelled) return;
-        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0));
+        const normal = new THREE.CanvasTexture(surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0, knitAcross(knitSize)));
         normal.anisotropy = 8;
         setSurface((old) => {
           old?.dispose();
@@ -206,7 +207,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate]);
+  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate, knitSize]);
   return { texture: state.tex, aspect, surface, puff, inflated };
 }
 

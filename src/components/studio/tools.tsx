@@ -233,7 +233,21 @@ function AdjustTool() {
     <div className="flex flex-col gap-3 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
       {finish === "stamp" && <StampStyleControl />}
       {finish === "holo" && <HoloControls />}
+      {finish === "knit" && <KnitControls />}
       <InflateControls />
+    </div>
+  );
+}
+
+/** Knit only: how big the stitches are. */
+function KnitControls() {
+  const size = useEditor((s) => s.knitSize);
+  const setSize = useEditor((s) => s.setKnitSize);
+  return (
+    <div className="flex flex-col gap-1 border-t border-[var(--border-hairline)] pt-3">
+      <Row label="Stitch size" value={size < 34 ? "Small" : size < 67 ? "Medium" : "Large"}>
+        <Slider size="sm" aria-label="Stitch size" min={0} max={100} step={5} value={[size]} onValueChange={([v]) => setSize(v)} />
+      </Row>
     </div>
   );
 }
@@ -298,7 +312,7 @@ function StampStyleControl() {
 
 function Row({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
   return (
-    <label className="grid grid-cols-[84px_1fr_48px] items-center gap-2 text-caption text-muted">
+    <label className="grid grid-cols-[84px_1fr_56px] items-center gap-2 text-caption text-muted">
       <span>{label}</span>
       {children}
       <span className="rounded-[var(--radius-sm)] bg-surface-field px-1.5 py-1 text-right font-mono text-caption text-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--border-hairline)]">

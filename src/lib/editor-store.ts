@@ -35,6 +35,9 @@ export type BombObject = (typeof OBJECTS)[number];
 
 export type View = "sticker" | "object";
 
+/** Knit: stitches across the sticker for a Stitch size value (small = many). */
+export const knitAcross = (size: number) => Math.round(80 - size * 0.5);
+
 export const DEFAULTS = { finish: "glossy" as Finish, borderMm: 6, smoothing: 60 };
 
 type EditorState = {
@@ -53,6 +56,9 @@ type EditorState = {
   inflate: boolean;
   puffiness: number;
   seamWrinkles: number;
+  /** Knit stitch size, 0 (small) .. 100 (large) */
+  knitSize: number;
+  setKnitSize: (v: number) => void;
   setInflate: (on: boolean) => void;
   setPuffiness: (v: number) => void;
   setSeamWrinkles: (v: number) => void;
@@ -85,6 +91,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   inflate: false,
   puffiness: 60,
   seamWrinkles: 40,
+  knitSize: 40,
+  setKnitSize: (knitSize) => set({ knitSize }),
   setInflate: (inflate) => set({ inflate }),
   setPuffiness: (puffiness) => set({ puffiness }),
   setSeamWrinkles: (seamWrinkles) => set({ seamWrinkles }),

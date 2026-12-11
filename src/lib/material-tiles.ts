@@ -257,8 +257,8 @@ export function imageData(img: HTMLImageElement) {
   return x.getImageData(0, 0, c.width, c.height);
 }
 
-export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null, borderPx = 0) {
-  if (kind === "knit") return knitRecipe(canvas, borderPx);
+export function surfaceRecipe(canvas: HTMLCanvasElement, kind: SurfaceKind, tile?: BakedTile | null, borderPx = 0, knitAcross = 50) {
+  if (kind === "knit") return knitRecipe(canvas, borderPx, knitAcross);
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -463,14 +463,14 @@ function traceFrom(m: Uint8Array, w: number, h: number, start: number) {
  *    rib, its stitches turned to run along the outline, like a knitted patch
  * Returns the matching normal map.
  */
-function knitRecipe(canvas: HTMLCanvasElement, borderPx: number) {
+function knitRecipe(canvas: HTMLCanvasElement, borderPx: number, across: number) {
   const { width: w, height: h } = canvas;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const img = ctx.getImageData(0, 0, w, h);
   const px = img.data;
   const src = new Uint8ClampedArray(px);
-  const cw = Math.max(10, w / 48);
+  const cw = Math.max(8, w / across);
   const rowK = 0.8;
   const ch = cw * rowK;
 
@@ -520,6 +520,65 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number) {
   // to cover the sticker's border so the border itself is the knitted rib
   const rows = Math.max(2, Math.round((borderPx + ch * 0.4) / (ch * 1.1)));
   const band = Math.max(ch * 2.2, borderPx + ch * 0.4);
+  // The rolled edge is knitted in the body's own yarn (like the star patch),
+  // not in the sticker's white border: for every point of the outline, take
+  // the art colour just inside the border, straight in from the edge.
+  const rimLen = cw * 1.15;
+  const total = loop.length ? along[loop[loop.length - 1]] : 0;
+  const rimStitches = Math.max(1, Math.round(total / (rimLen / 2)));
+  // The border's own colour, read along the cut line (white on most stickers)
+  let br = 0, bg = 0, bb = 0;
+  for (const i of loop) {
+    const j = (Math.floor(i / nw) * 2 * w + (i % nw) * 2) * 4;
+    br += src[j]; bg += src[j + 1]; bb += src[j + 2];
+  }
+  const nl = Math.max(1, loop.length);
+  br /= nl; bg /= nl; bb /= nl;
+  const isBorder = (j: number) => Math.abs(src[j] - br) + Math.abs(src[j + 1] - bg) + Math.abs(src[j + 2] - bb) < 60;
+  const raw: [number, number, number][] = [];
+  const inset = band + ch * 0.6;
+  for (let r = 0, k = 0; r < rimStitches; r++) {
+    // the outline pixel at the middle of this edge stitch
+    const target = ((r + 0.5) / rimStitches) * total;
+    while (k < loop.length - 1 && along[loop[k]] < target) k++;
+    const a = loop[Math.max(0, k - 4)], b = loop[Math.min(loop.length - 1, k + 4)];
+    const tx = (b % nw) - (a % nw), ty = Math.floor(b / nw) - Math.floor(a / nw);
+    const tl = Math.hypot(tx, ty) || 1;
+    const ex = (loop[k] % nw) * 2, ey = Math.floor(loop[k] / nw) * 2;
+    let pick = -1;
+    // Walk inward until we leave the border (concave spots need a longer walk)
+    for (const reach of [1, 1.5, 2.2, 3.2]) {
+      for (const sgn of [1, -1]) {
+        const qx = Math.round(ex + (-ty / tl) * sgn * inset * reach), qy = Math.round(ey + (tx / tl) * sgn * inset * reach);
+        if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+        const j = (qy * w + qx) * 4;
+        if (src[j + 3] >= 128 && !isBorder(j)) {
+          pick = j;
+          break;
+        }
+      }
+      if (pick >= 0) break;
+    }
+    raw.push(pick >= 0 ? [src[pick], src[pick + 1], src[pick + 2]] : [-1, -1, -1]);
+  }
+  // Fill any misses from neighbours, then soften so the edge yarn changes
+  // colour gently, the way a knitter would switch yarn
+  for (let pass = 0; pass < 2; pass++)
+    raw.forEach((c, r) => {
+      if (c[0] >= 0) return;
+      const p = raw[(r - 1 + raw.length) % raw.length], q = raw[(r + 1) % raw.length];
+      raw[r] = p[0] >= 0 ? p : q;
+    });
+  const rimRGB = raw.map((_, r) => {
+    const acc = [0, 0, 0];
+    let nc = 0;
+    for (let o = -2; o <= 2; o++) {
+      const c = raw[(r + o + raw.length) % raw.length];
+      if (c[0] < 0) continue;
+      acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]; nc++;
+    }
+    return nc ? acc.map((v) => v / nc) : [br, bg, bb];
+  });
   const height = new Float32Array(nw * nh);
   const colourAt = (x: number, y: number, fx: number, fy: number) => {
     const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
@@ -535,19 +594,26 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number) {
       const d = dist[hi] * 2;
       const n = near[hi];
       let st: Stitch, ht: number, j: number, roll = 0;
+      let rgb: number[] | null = null;
       if (n >= 0 && d < band) {
         // Rolled edge: rows run along the outline, stitches follow it round
         const a = d / band;
-        st = knitAt((along[n] * 2) / (cw * 1.15), a * rows, rowK);
+        st = knitAt((along[n] * 2) / rimLen, a * rows, rowK);
         roll = Math.pow(Math.sin(Math.PI * Math.min(1, a * 1.05)), 0.7);
         ht = 0.35 * st.h + 1.1 * roll;
         // Each edge stitch takes the colour right at the cut line
-        const ex = (n % nw) * 2, ey = Math.floor(n / nw) * 2;
-        j = colourAt(ex, ey, x, y);
+        const r = Math.min(rimStitches - 1, Math.max(0, Math.floor((along[n] * 2) / rimLen) % rimStitches));
+        rgb = rimRGB[r];
+        j = i;
       } else {
         st = knitAt(x / cw, y / ch, rowK);
         ht = st.h;
         j = colourAt(st.ox * cw, st.oy * ch, x, y);
+        // Bits of the white border left inside a tight curve get the edge yarn too
+        if (n >= 0 && d < band * 2.5 && isBorder(j)) {
+          const r = Math.min(rimStitches - 1, Math.max(0, Math.floor((along[n] * 2) / rimLen) % rimStitches));
+          rgb = rimRGB[r];
+        }
       }
       const lit = smooth(0, 0.5, st.h);
       let shade = (0.34 + 0.66 * lit) * (st.h > 0 ? st.ply : 1) * st.tone;
@@ -558,9 +624,9 @@ function knitRecipe(canvas: HTMLCanvasElement, borderPx: number) {
       const f = hash2(x, y);
       shade *= 0.95 + 0.1 * f;
       if (st.h < 0.25 && f > 0.93) shade = Math.max(shade, 0.7);
-      px[i] = Math.min(255, src[j] * shade);
-      px[i + 1] = Math.min(255, src[j + 1] * shade);
-      px[i + 2] = Math.min(255, src[j + 2] * shade);
+      px[i] = Math.min(255, (rgb ? rgb[0] : src[j]) * shade);
+      px[i + 1] = Math.min(255, (rgb ? rgb[1] : src[j + 1]) * shade);
+      px[i + 2] = Math.min(255, (rgb ? rgb[2] : src[j + 2]) * shade);
       if (!(x & 1) && !(y & 1)) height[hi] = ht;
     }
   ctx.putImageData(img, 0, 0);
