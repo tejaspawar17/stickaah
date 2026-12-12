@@ -110,7 +110,7 @@ export function finishProps(
  * mockup. The 3D material then shows the image as it is (emissive), and the
  * lights only add a little shading and the moving sheen as it tilts.
  */
-export const BAKED_FINISHES: Finish[] = ["paper", "stamp", "fabric", "stitch", "crumpled", "comic"];
+export const BAKED_FINISHES: Finish[] = ["paper", "stamp", "stitch", "crumpled", "comic"];
 
 export function bakedProps(texture: THREE.Texture): Partial<THREE.MeshPhysicalMaterialParameters> {
   return {
@@ -260,6 +260,9 @@ function proceduralProps(
     case "knit":
       return { roughness: 0.9, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color("#ffffff") };
     case "fabric":
+      // Embroidery: thread colour + the stitch maker's normal and shade maps,
+      // lit only by the 3D light (matched to Tejas's Stager render, 12 Dec)
+      return { roughness: 0.83, metalness: 0, envMapIntensity: 1 };
     case "stitch":
       return {
         roughness: 1,

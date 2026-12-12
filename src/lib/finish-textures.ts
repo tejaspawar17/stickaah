@@ -19,10 +19,7 @@ export type TextureSet = {
 };
 
 export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
-  fabric: {
-    normal: { src: "/textures/fabric/satin_nor.jpg", tile: 6, scale: 0.6 },
-    roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },
-  },
+  // fabric (Embroidery): no scans, its maps come from the stitch maker (embroidery-maker.ts)
   stitch: {
     normal: { src: "/textures/fabric/twill_nor.jpg", tile: 10, scale: 0.5 },
     roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   ContactShadows,
@@ -18,7 +19,8 @@ import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
-import { embroideryRecipe, stitchesRecipe } from "@/lib/fabric-recipes";
+import { stitchesRecipe } from "@/lib/fabric-recipes";
+import { embroideryMaker } from "@/lib/embroidery-maker";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
@@ -125,6 +127,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const [puff, setPuff] = React.useState<ReturnType<typeof puffField> | null>(null);
   const [inflated, setInflated] = React.useState<InflateField | null>(null);
   const [cord, setCord] = React.useState<KnitCord | null>(null);
+  const [shade, setShade] = React.useState<THREE.Texture | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
@@ -140,7 +143,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if (cancelled) return;
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
-        : drawSticker(state.canvas, { borderMm, scale: 3, art, smoothing });
+        : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" ? 4 : 3, art, smoothing });
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
           loadImage("/textures/comic/fibre.png"),
@@ -152,21 +155,18 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         const scan = await loadImage("/textures/paper_diff.jpg");
         if (cancelled) return;
         if (scan) paperRecipe(state.canvas, scan);
-      } else if ((finish === "fabric" || finish === "stitch") && art) {
-        const [satin, twill, outline, fill, outlineShade, fillShade, stitch, stitchShade] = await Promise.all([
+      } else if (finish === "stitch" && art) {
+        const [satin, twill] = await Promise.all([
           loadImage("/textures/fabric/satin_shade.jpg"),
           loadImage("/textures/fabric/twill_shade.jpg"),
-          finish === "fabric" ? loadImage("/textures/fabric/merrow_height.png") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/yarn_height.png") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/merrow_shade.jpg") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/yarn_shade.jpg") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/fill_height.png") : null,
-          finish === "fabric" ? loadImage("/textures/fabric/fill_shade.jpg") : null,
         ]);
         if (cancelled) return;
-        if (finish === "stitch") stitchesRecipe(state.canvas, layout, art, { satin, twill });
-        else embroideryRecipe(state.canvas, layout, art, { satin, twill, outline, fill, outlineShade, fillShade, stitch, stitchShade });
+        stitchesRecipe(state.canvas, layout, art, { satin, twill });
       }
+      // Embroidery: the stitch maker turns the flat sticker into thread
+      // colours plus a stitch normal map and shade map (no painted shading)
+      let threadMaps: ReturnType<typeof embroideryMaker> | null = null;
+      if (finish === "fabric" && art) threadMaps = embroideryMaker(state.canvas);
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {
         applyMockup(state.canvas, { displace: displaceArgs });
@@ -179,7 +179,20 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       });
       // Holes, loops and threads cut into the art at its own size, with a
       // matching normal map so the light follows every thread
-      if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
+      if (threadMaps) {
+        const normal = new THREE.CanvasTexture(threadMaps.normal);
+        normal.anisotropy = 8;
+        const ao = new THREE.CanvasTexture(threadMaps.ao);
+        setSurface((old) => {
+          old?.dispose();
+          return normal;
+        });
+        setShade((old) => {
+          old?.dispose();
+          return ao;
+        });
+        setCord(null);
+      } else if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
         const tile = await loadTile(finish as SurfaceKind);
         if (cancelled) return;
         const recipeOut: HTMLCanvasElement & { knitCord?: KnitCord } = surfaceRecipe(state.canvas, finish as SurfaceKind, tile, "border" in layout && layout.border ? layout.border * layout.scale : 0, knitAcross(knitSize));
@@ -190,8 +203,10 @@ function useStickerTexture(borderMm: number, finish: Finish) {
           old?.dispose();
           return normal;
         });
+        setShade(null);
       } else {
         setSurface(null);
+        setShade(null);
         setCord(null);
       }
       // Holo: which parts get white ink under the print (no film there)
@@ -219,11 +234,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       cancelled = true;
     };
   }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate, knitSize]);
-  return { texture: state.tex, aspect, surface, puff, inflated, cord };
+  return { texture: state.tex, aspect, surface, shade, puff, inflated, cord };
 }
 
 /** Material settings for a finish, plus the art-aligned surface normal if it has one. */
-function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.Texture | null) {
+function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.Texture | null, shade: THREE.Texture | null = null) {
   const maps = useFinishMaps();
   const scans = useScanMaps(finish);
   return React.useMemo(() => {
@@ -233,9 +248,13 @@ function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.T
       p.normalMap = surface;
       p.normalScale = new THREE.Vector2(k, k);
     }
+    if (shade) {
+      p.aoMap = shade;
+      p.aoMapIntensity = 1;
+    }
     if (ART_SHEEN.includes(finish)) p.sheenColorMap = texture;
     return p;
-  }, [finish, maps, scans, surface, texture]);
+  }, [finish, maps, scans, surface, shade, texture]);
 }
 
 /**
@@ -366,7 +385,35 @@ const LIGHT_MOOD: Partial<Record<Finish, LightMood>> = {
   fabric: "soft", stitch: "soft", flock: "soft", fleece: "soft", knit: "soft", satin: "soft", mesh: "soft", foam: "soft",
 };
 
+/**
+ * Embroidery light, matched to Tejas's Substance Stager render (12 Dec,
+ * measured over ~200 light setups): one key light from the top right, a
+ * soft room around it at low strength.
+ */
+function ThreadLights() {
+  const gl = useThree((st) => st.gl);
+  const scene = useThree((st) => st.scene);
+  React.useEffect(() => {
+    // The scene is a long-lived three.js object; its environment is set in place
+    /* eslint-disable react-hooks/immutability */
+    const pm = new THREE.PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    const prev = { env: scene.environment, k: scene.environmentIntensity };
+    scene.environment = env;
+    scene.environmentIntensity = 0.3;
+    return () => {
+      scene.environment = prev.env;
+      scene.environmentIntensity = prev.k;
+      env.dispose();
+      pm.dispose();
+    };
+    /* eslint-enable react-hooks/immutability */
+  }, [gl, scene]);
+  return <directionalLight position={[1.35, 3.6, 3.2]} intensity={4.5} />;
+}
+
 function Lights({ finish }: { finish: Finish }) {
+  if (finish === "fabric") return <ThreadLights />;
   const mood = LIGHT_MOOD[finish] ?? "studio";
   const soft = mood === "soft";
   const foil = mood === "foil";
@@ -393,11 +440,11 @@ function Lights({ finish }: { finish: Finish }) {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const { texture, aspect, surface, puff, inflated, cord } = useStickerTexture(borderMm, finish);
+  const { texture, aspect, surface, shade, puff, inflated, cord } = useStickerTexture(borderMm, finish);
   const inflate = useEditor((s) => s.inflate);
   const puffiness = useEditor((s) => s.puffiness) / 100;
   const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
-  const props = useFinishProps(finish, texture, surface);
+  const props = useFinishProps(finish, texture, surface, shade);
   const body = finishBody(finish);
   const viewport = useThree((st) => st.viewport);
   const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
@@ -556,8 +603,8 @@ function FitToView({ children }: { children: React.ReactNode }) {
 
 function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const maps = useFinishMaps();
-  const { texture, surface } = useStickerTexture(borderMm, finish);
-  const props = useFinishProps(finish, texture, surface);
+  const { texture, surface, shade } = useStickerTexture(borderMm, finish);
+  const props = useFinishProps(finish, texture, surface, shade);
   const decals = <StickerDecals object={object} texture={texture} props={props} />;
 
   switch (object) {

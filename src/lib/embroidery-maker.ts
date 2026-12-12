@@ -1,0 +1,470 @@
+/**
+ * Embroidery stitch maker (Tejas, 12 Dec, approved as "round 6").
+ *
+ * Turns the flat sticker (art + white border) into what an embroidery
+ * machine would sew, the way Substance Sampler's Embroidery filter does:
+ *  - the art is split into thread colours (flat colour only, no shading),
+ *  - every colour area gets a raised outline of slanted oval stitches along
+ *    its edge, stamped one by one along the traced outline,
+ *  - inside, the lightest big area is a low twill, the others a raised bead
+ *    fill, with a little hand-made irregularity everywhere.
+ * The result is a height field -> normal map + shade (ambient occlusion)
+ * map. All the shading comes from those maps and the real 3D light; nothing
+ * is painted into the colour. Numbers were measured from Sampler's height
+ * map of Tejas's "CALL ME IF YOU GET LOST" patch (2048 px, patch 1660 px
+ * wide) and scale with the patch size here.
+ */
+import { traceLoops } from "./contour";
+
+export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement };
+
+// Approved settings (round6-params.txt)
+const P = {
+  Pc: 7.5, // stitch spacing along an outline
+  Wc: 16, // outline width
+  tilt: 42, // stitch lean against the outline, degrees
+  tiltJ: 9,
+  hw: 5.5, // stitch half width
+  hl: 0.55, // stitch half length, x outline width
+  pw: 0.5, // stitch roundness (lower = plumper top)
+  pj: 0.8, // stitch position jitter
+  lift: 0.08,
+  cmin: 0.3, // skip a stitch whose centre sits this close to another edge (no corner strays)
+  topV: 0.22,
+  lenV: 0.17,
+  blur: 1.4,
+  bU: 0.7, // twill bead length, x spacing
+  bV: 0.38, // twill bead width, x row spacing
+  bAmp: 0.24,
+  wob: 0.8, // twill row wobble, px
+  rowV: 0.12,
+  puck: 0.018, // soft fabric pucker
+  edgeWarp: 0.5, // fuzzy colour edges
+  round: 3, // rounded corners
+  normal: 19,
+};
+const REF_PATCH = 1660; // patch width in px the numbers were measured at
+
+const hash = (a: number, b: number) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Smooth random field with roughly unit spread and feature size ~sigma px. */
+function field(w: number, h: number, sigma: number, seed: number) {
+  const cell = Math.max(2, sigma * 2.5);
+  const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2;
+  const r = rng(seed);
+  const g = new Float32Array(gw * gh);
+  for (let i = 0; i < g.length; i++) g[i] = r() * 2 - 1;
+  const out = new Float32Array(w * h);
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < h; y++) {
+    const fy = y / cell, iy = Math.floor(fy), ty = sm(fy - iy);
+    for (let x = 0; x < w; x++) {
+      const fx = x / cell, ix = Math.floor(fx), tx = sm(fx - ix);
+      const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+      out[y * w + x] = ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty) * 2.2;
+    }
+  }
+  return out;
+}
+
+/** Separable box blur, 3 passes ~ gaussian of the given sigma. */
+function blur(src: Float32Array, w: number, h: number, sigma: number) {
+  if (sigma <= 0.3) return src.slice();
+  const r = Math.max(1, Math.round(sigma * 0.9));
+  const a = src.slice();
+  const b = new Float32Array(w * h);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < h; y++) {
+      let acc = 0;
+      const row = y * w;
+      for (let x = -r; x <= r; x++) acc += a[row + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        b[row + x] = acc / (2 * r + 1);
+        acc += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) {
+        a[y * w + x] = acc / (2 * r + 1);
+        acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+      }
+    }
+  }
+  return a;
+}
+
+const INF = 1e20;
+function dt1d(f: Float32Array, n: number, d: Float32Array, v: Int32Array, z: Float32Array) {
+  let k = 0;
+  v[0] = 0; z[0] = -INF; z[1] = INF;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+    k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+}
+/** Distance from each pixel inside `inside` to the nearest pixel outside it. */
+function insideDistance(inside: Uint8Array, w: number, h: number) {
+  const n = Math.max(w, h);
+  const f = new Float32Array(n), d = new Float32Array(n), z = new Float32Array(n + 1), v = new Int32Array(n);
+  const g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = inside[i] ? INF : 0;
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = g[y * w + x];
+    dt1d(f, h, d, v, z);
+    for (let y = 0; y < h; y++) g[y * w + x] = d[y];
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) f[x] = g[y * w + x];
+    dt1d(f, w, d, v, z);
+    for (let x = 0; x < w; x++) g[y * w + x] = Math.sqrt(d[x]);
+  }
+  return g;
+}
+
+/** Thread colours: a few flat colours picked from the art (k-means). */
+function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
+  const idx: number[] = [];
+  const step = Math.max(1, Math.floor(mask.reduce((a, b) => a + b, 0) / 40000));
+  let c = 0;
+  for (let j = 0; j < mask.length; j++) if (mask[j] && c++ % step === 0) idx.push(j);
+  const col = (j: number) => [px[j * 4], px[j * 4 + 1], px[j * 4 + 2]];
+  const d2 = (a: number[], b: number[]) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  // farthest-point start, then a few k-means rounds
+  const cent: number[][] = [col(idx[0])];
+  while (cent.length < maxK) {
+    let best = -1, bj = 0;
+    for (const j of idx) {
+      const p = col(j);
+      let m = INF;
+      for (const q of cent) m = Math.min(m, d2(p, q));
+      if (m > best) { best = m; bj = j; }
+    }
+    if (best < 75 * 75) break; // only clearly different colours become threads
+    cent.push(col(bj));
+  }
+  for (let it = 0; it < 8; it++) {
+    const sum = cent.map(() => [0, 0, 0, 0]);
+    for (const j of idx) {
+      const p = col(j);
+      let bi = 0, bm = INF;
+      cent.forEach((q, i) => { const m = d2(p, q); if (m < bm) { bm = m; bi = i; } });
+      sum[bi][0] += p[0]; sum[bi][1] += p[1]; sum[bi][2] += p[2]; sum[bi][3]++;
+    }
+    for (let i = 0; i < cent.length; i++) if (sum[i][3]) cent[i] = [sum[i][0] / sum[i][3], sum[i][1] / sum[i][3], sum[i][2] / sum[i][3]];
+    // drop colours that cover almost nothing (anti-aliased edge pixels)
+    for (let i = cent.length - 1; i >= 0; i--) if (sum[i][3] < idx.length * 0.004 && cent.length > 1) cent.splice(i, 1);
+  }
+  return cent;
+}
+
+/**
+ * Rewrites the canvas as flat thread colours and returns the stitch maps.
+ */
+export function embroideryMaker(canvas: HTMLCanvasElement): EmbroideryMaps {
+  const w = canvas.width, h = canvas.height, n = w * h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const img = ctx.getImageData(0, 0, w, h);
+  const px = img.data;
+  const mask = new Uint8Array(n);
+  let x0 = w, x1 = 0;
+  for (let j = 0; j < n; j++) if (px[j * 4 + 3] >= 128) { mask[j] = 1; const x = j % w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  // Stitch size keeps the approved proportion to the patch (1660 px reference)
+  const s = Math.max(0.45, (x1 - x0) / REF_PATCH);
+
+  // 1. thread colours
+  const cent = palette(px, mask);
+  const K = cent.length;
+  let lab = new Int8Array(n).fill(-1);
+  for (let j = 0; j < n; j++) {
+    if (!mask[j]) continue;
+    let bi = 0, bm = INF;
+    for (let i = 0; i < K; i++) {
+      const m = (px[j * 4] - cent[i][0]) ** 2 + (px[j * 4 + 1] - cent[i][1]) ** 2 + (px[j * 4 + 2] - cent[i][2]) ** 2;
+      if (m < bm) { bm = m; bi = i; }
+    }
+    lab[j] = bi;
+  }
+  // 1a. thin tentacles of a colour (narrower than a stitch outline) can't be
+  // sewn: open each colour by ~0.45 outline widths and let the neighbours fill in
+  {
+    const r = 0.3 * P.Wc * s;
+    const keep = new Int8Array(n).fill(-1);
+    for (let i = 0; i < K; i++) {
+      const m = new Uint8Array(n);
+      for (let j = 0; j < n; j++) m[j] = lab[j] === i ? 1 : 0;
+      const d = insideDistance(m, w, h);
+      const notCore = new Uint8Array(n);
+      for (let j = 0; j < n; j++) notCore[j] = d[j] > r ? 0 : 1;
+      const dc = insideDistance(notCore, w, h); // distance to the colour's core
+      for (let j = 0; j < n; j++) if (m[j] && dc[j] <= r + 0.75) keep[j] = i;
+    }
+    // removed pixels take the colour of their nearest kept neighbour
+    for (let it = 0; it < Math.ceil(r * 3); it++) {
+      let left = 0;
+      const prev = keep.slice();
+      for (let j = 0; j < n; j++) {
+        if (lab[j] < 0 || prev[j] >= 0) continue;
+        const x = j % w;
+        const q = [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w];
+        let got = -1;
+        for (const k of q) if (k >= 0 && k < n && prev[k] >= 0) { got = prev[k]; break; }
+        if (got >= 0) keep[j] = got; else left++;
+      }
+      if (!left) break;
+    }
+    for (let j = 0; j < n; j++) if (lab[j] >= 0 && keep[j] >= 0) lab[j] = keep[j];
+  }
+  // 1b. like a digitiser: slivers and crumbs too small to sew merge into
+  // the colour around them (removes the "contour lines" of soft shading)
+  {
+    const WcS = P.Wc * s;
+    for (let pass = 0; pass < 2; pass++) {
+      const D = new Float32Array(n);
+      for (let i = 0; i < K; i++) {
+        const m = new Uint8Array(n);
+        for (let j = 0; j < n; j++) m[j] = lab[j] === i ? 1 : 0;
+        const d = insideDistance(m, w, h);
+        for (let j = 0; j < n; j++) if (m[j]) D[j] = d[j];
+      }
+      const comp = new Int32Array(n).fill(-1);
+      const stack = new Int32Array(n);
+      let id = 0;
+      for (let j0 = 0; j0 < n; j0++) {
+        if (lab[j0] < 0 || comp[j0] >= 0) continue;
+        const L = lab[j0];
+        let sp = 0, cnt = 0, maxD = 0;
+        const votes = new Map<number, number>();
+        const members: number[] = [];
+        stack[sp++] = j0; comp[j0] = id;
+        while (sp) {
+          const j = stack[--sp];
+          members.push(j); cnt++;
+          if (D[j] > maxD) maxD = D[j];
+          const x = j % w;
+          const nb = [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w];
+          for (const q of nb) {
+            if (q < 0 || q >= n) continue;
+            if (lab[q] === L) { if (comp[q] < 0) { comp[q] = id; stack[sp++] = q; } }
+            else if (lab[q] >= 0) votes.set(lab[q], (votes.get(lab[q]) ?? 0) + 1);
+          }
+        }
+        id++;
+        if ((cnt < (1.6 * WcS) ** 2 || maxD < 0.45 * WcS) && votes.size) {
+          let to = L, best = -1;
+          for (const [k, v] of votes) if (v > best) { best = v; to = k; }
+          for (const j of members) lab[j] = to;
+        }
+      }
+    }
+  }
+  // 2. round the corners a little: soft vote between neighbouring colours
+  {
+    const best = new Float32Array(n).fill(-1);
+    const out = new Int8Array(n).fill(-1);
+    for (let i = -1; i < K; i++) {
+      const m = new Float32Array(n);
+      for (let j = 0; j < n; j++) m[j] = lab[j] === i ? 1 : 0;
+      const b = blur(m, w, h, P.round * s);
+      for (let j = 0; j < n; j++) if (b[j] > best[j]) { best[j] = b[j]; out[j] = i; }
+    }
+    lab = out;
+  }
+  // 3. slightly fuzzy edges: nudge where each pixel reads its colour from
+  {
+    const a = field(w, h, 2.5 * s, 11), b = field(w, h, 12 * s, 12), c = field(w, h, 2.5 * s, 13), d = field(w, h, 12 * s, 14);
+    const out = new Int8Array(n);
+    const k = P.edgeWarp * s;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = y * w + x;
+      const sy = Math.round(y + (a[j] * 1.3 + b[j]) * k), sx = Math.round(x + (c[j] * 1.3 + d[j]) * k);
+      out[j] = lab[Math.min(h - 1, Math.max(0, sy)) * w + Math.min(w - 1, Math.max(0, sx))];
+    }
+    lab = out;
+  }
+  // The background twill is the lightest big area (the patch base or the white border)
+  const area = new Float64Array(K);
+  let total = 0;
+  for (let j = 0; j < n; j++) if (lab[j] >= 0) { area[lab[j]]++; total++; }
+  let bg = 0, bestL = -1;
+  for (let i = 0; i < K; i++) {
+    const L = 0.2126 * cent[i][0] + 0.7152 * cent[i][1] + 0.0722 * cent[i][2];
+    if (area[i] > total * 0.05 && L > bestL) { bestL = L; bg = i; }
+  }
+
+  // 4. height field
+  const H = new Float32Array(n);
+  const WU = field(w, h, 14 * s, 1), WV = field(w, h, 14 * s, 2), PK = field(w, h, 60 * s, 3);
+  const R = rng(7);
+  const Wc = P.Wc * s, Pc = P.Pc * s;
+  for (let i = 0; i < K; i++) {
+    const r = new Uint8Array(n);
+    let cnt = 0;
+    for (let j = 0; j < n; j++) if (lab[j] === i) { r[j] = 1; cnt++; }
+    if (cnt < 20) continue;
+    const isBg = i === bg;
+    const fill = isBg ? 0.21 : 0.38, peak = isBg ? 0.5 : 0.66;
+    const [Srow, B, ang] = isBg ? [12.5 * s, 8 * s, 45] : [8 * s, 8 * s, -45];
+    const ca = Math.cos((ang * Math.PI) / 180), sa = Math.sin((ang * Math.PI) / 180);
+    const layer = new Float32Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = y * w + x;
+      if (!r[j]) continue;
+      const tu = (x * ca + y * sa) / s + WU[j] * P.wob, tv = (-x * sa + y * ca) / s + WV[j] * P.wob;
+      const v = tv / (Srow / s), row = Math.floor(v);
+      const u = tu / (B / s) + 0.5 * row, col = Math.floor(u);
+      const fu = u - col - 0.5, fv = v - row - 0.5;
+      const ju = (hash(row * 3.1, col) - 0.5) * 0.16, jv = (hash(col * 1.7, row) - 0.5) * 0.14;
+      let ru = 0.55, rv = 0.44, amp = 0.16;
+      if (isBg) { ru = P.bU; rv = P.bV; amp = P.bAmp; }
+      rv *= 1 - P.rowV + 2 * P.rowV * hash(row, i * 7);
+      amp *= 1 - P.rowV + 2 * P.rowV * hash(row * 1.3, i * 5 + 1);
+      const q = 1 - ((fu - ju) / ru) ** 2 - ((fv - jv) / rv) ** 2;
+      const bead = q > 0 ? Math.pow(Math.sqrt(q), 0.6) : 0;
+      const jit = 0.75 + 0.5 * hash(row, col + i * 17);
+      layer[j] = fill - amp * 0.45 + amp * bead * jit;
+    }
+    // outline stitches
+    const D = insideDistance(r, w, h);
+    const out = new Uint8Array(n);
+    for (let j = 0; j < n; j++) out[j] = r[j] ? 0 : 1;
+    const Dout = insideDistance(out, w, h);
+    const sd = new Float32Array(n);
+    for (let j = 0; j < n; j++) sd[j] = D[j] - Dout[j];
+    const sdb = blur(sd, w, h, 3);
+    const grad = (x: number, y: number) => {
+      const xi = Math.min(w - 2, Math.max(1, Math.round(x))), yi = Math.min(h - 2, Math.max(1, Math.round(y)));
+      return [sdb[yi * w + xi + 1] - sdb[yi * w + xi - 1], sdb[(yi + 1) * w + xi] - sdb[(yi - 1) * w + xi]];
+    };
+    const reachK = 7 * s;
+    for (const lp of traceLoops(r, w, h)) {
+      // resample at the stitch spacing
+      const m = lp.length / 2;
+      let len = 0;
+      const cum = new Float32Array(m + 1);
+      for (let k = 0; k < m; k++) {
+        const k2 = (k + 1) % m;
+        len += Math.hypot(lp[k2 * 2] - lp[k * 2], lp[k2 * 2 + 1] - lp[k * 2 + 1]);
+        cum[k + 1] = len;
+      }
+      if (len < 3 * Pc) continue;
+      const cntS = Math.floor(len / Pc);
+      let seg = 0;
+      for (let si = 0; si < cntS; si++) {
+        const t = (si / cntS) * len;
+        while (cum[seg + 1] < t) seg++;
+        const k2 = (seg + 1) % m, f = (t - cum[seg]) / Math.max(1e-6, cum[seg + 1] - cum[seg]);
+        const qx = lp[seg * 2] + (lp[k2 * 2] - lp[seg * 2]) * f, qy = lp[seg * 2 + 1] + (lp[k2 * 2 + 1] - lp[seg * 2 + 1]) * f;
+        const [gx, gy] = grad(qx, qy);
+        const gl = Math.hypot(gx, gy);
+        if (gl < 1e-4) continue;
+        const nx = gx / gl, ny = gy / gl; // inward normal
+        const tx = ny, ty = -nx; // tangent
+        const cx = qx + nx * Wc * 0.5 + (R() * 2 - 1) * P.pj * 1.2, cy = qy + ny * Wc * 0.5 + (R() * 2 - 1) * P.pj * 1.2;
+        const ci = Math.min(n - 1, Math.max(0, Math.round(cy) * w + Math.round(cx)));
+        if (D[ci] < Wc * P.cmin) continue;
+        const tilt = ((P.tilt + (R() * 2 - 1) * P.tiltJ * 1.5) * Math.PI) / 180;
+        let ax = nx * Math.cos(tilt) + tx * Math.sin(tilt), ay = ny * Math.cos(tilt) + ty * Math.sin(tilt);
+        const al = Math.hypot(ax, ay); ax /= al; ay /= al;
+        const top = fill + (peak - fill + P.lift) * (1 - P.topV + 2 * P.topV * R());
+        const hl = Wc * P.hl * (1 - P.lenV + 2 * P.lenV * R());
+        const hw = P.hw * s * (0.85 + 0.3 * R());
+        const RR = Math.ceil(hl) + 2;
+        for (let yy = Math.max(0, Math.floor(cy) - RR); yy <= Math.min(h - 1, Math.floor(cy) + RR); yy++)
+          for (let xx = Math.max(0, Math.floor(cx) - RR); xx <= Math.min(w - 1, Math.floor(cx) + RR); xx++) {
+            const j = yy * w + xx;
+            if (!r[j] || D[j] > Wc * 1.05) continue;
+            if (Math.hypot(xx - qx, yy - qy) - D[j] > reachK) continue; // belongs to another edge
+            const dx = xx - cx, dy = yy - cy;
+            const u = (dx * ax + dy * ay) / hl, v = (dx * -ay + dy * ax) / hw;
+            const q = 1 - u * u - v * v;
+            if (q <= 0) continue;
+            const hh = top * Math.pow(Math.sqrt(q), P.pw);
+            if (hh > layer[j]) layer[j] = hh;
+          }
+      }
+    }
+    for (let j = 0; j < n; j++) if (r[j]) H[j] = layer[j];
+  }
+  for (let j = 0; j < n; j++) if (lab[j] >= 0) H[j] += PK[j] * P.puck;
+  const Hb = blur(H, w, h, P.blur * s);
+
+  // 5. flat thread colours (art colour, ~10% darker for light threads)
+  for (let j = 0; j < n; j++) {
+    const i = lab[j];
+    if (i < 0) { px[j * 4 + 3] = 0; continue; }
+    const c = cent[i];
+    const L = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    const f = 1 - 0.1 * L;
+    px[j * 4] = c[0] * f; px[j * 4 + 1] = c[1] * f; px[j * 4 + 2] = c[2] * f; px[j * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // 6. normal map (canvas layout: the texture flips it, so green uses +dh/dy)
+  const normal = document.createElement("canvas");
+  normal.width = w; normal.height = h;
+  const nctx = normal.getContext("2d")!;
+  const nimg = nctx.createImageData(w, h);
+  const k = P.normal * s;
+  const at = (x: number, y: number) => Hb[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = ((at(x + 1, y) - at(x - 1, y)) / 2) * k, dy = ((at(x, y + 1) - at(x, y - 1)) / 2) * k;
+    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
+    nimg.data[i] = (-dx / l * 0.5 + 0.5) * 255;
+    nimg.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
+    nimg.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+    nimg.data[i + 3] = 255;
+  }
+  nctx.putImageData(nimg, 0, 0);
+
+  // 7. shade map: how much of the sky each point sees past the raised stitches (half size)
+  const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2);
+  const Hs = new Float32Array(aw * ah);
+  const mmPerPx = 200 / 2048 / s; // reference: 20 cm across 2048 px
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) Hs[y * aw + x] = Hb[Math.min(h - 1, y * 2) * w + Math.min(w - 1, x * 2)] * 1.5; // height in mm
+  const ao = document.createElement("canvas");
+  ao.width = aw; ao.height = ah;
+  const actx = ao.getContext("2d")!;
+  const aimg = actx.createImageData(aw, ah);
+  const dirs = 12, radii = [1, 2, 4, 7, 11, 16, 24];
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const j = y * aw + x, h0 = Hs[j];
+    let occ = 0;
+    for (let d = 0; d < dirs; d++) {
+      const a = (d / dirs) * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a);
+      let best = 0;
+      for (const rr of radii) {
+        const xs = Math.round(x + cx * rr * s), ys = Math.round(y + cy * rr * s);
+        if (xs < 0 || ys < 0 || xs >= aw || ys >= ah) continue;
+        const dist = rr * s * 2 * mmPerPx;
+        const t = (Hs[ys * aw + xs] - h0) / dist;
+        if (t > best) best = t;
+      }
+      occ += best / Math.hypot(1, best); // sin of the horizon angle
+    }
+    const v = Math.max(0, Math.min(1, 1 - occ / dirs)) * 255, i = j * 4;
+    aimg.data[i] = aimg.data[i + 1] = aimg.data[i + 2] = v;
+    aimg.data[i + 3] = 255;
+  }
+  actx.putImageData(aimg, 0, 0);
+  return { normal, ao };
+}
