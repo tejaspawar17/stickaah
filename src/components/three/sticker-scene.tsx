@@ -171,9 +171,10 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
       } else if (finish === "knit" && art) {
         // Knitted wool: Embroidery's border stitches + a repeating knit height tile
-        const tile = await loadKnitTile("/textures/knit-ref/height.png");
+        // DEBUG-REMOVE: ?knitref=1 uses Tejas's Sampler height map for the side-by-side
+        const ref = typeof location !== "undefined" && location.search.includes("knitref") ? await loadKnitTile("/textures/knit-ref/height.png") : null;
         if (cancelled) return;
-        threadMaps = await embroideryMaker(state.canvas, tile ?? undefined);
+        threadMaps = await embroideryMaker(state.canvas, ref ?? true);
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
