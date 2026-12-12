@@ -141,7 +141,7 @@ export function finishBody(finish: Finish): FinishBody {
 
 /** Finishes whose pattern is cut into the art at its own size (holes, loops). */
 export const SURFACE_FINISHES = ["perforated", "mesh", "knit"] as const;
-export const SURFACE_NORMAL_SCALE: Partial<Record<Finish, number>> = { perforated: 0.8, mesh: 1.1, knit: 1.2 };
+export const SURFACE_NORMAL_SCALE: Partial<Record<Finish, number>> = { perforated: 0.8, mesh: 1.1, knit: 1 };
 
 function proceduralProps(
   finish: Finish,
@@ -258,7 +258,8 @@ function proceduralProps(
       // Shiny polyester thread; the holes and threads come from the surface recipe
       return { roughness: 0.55, sheen: 0.9, sheenRoughness: 0.35, sheenColor: new THREE.Color("#ffffff"), clearcoat: 0.15 };
     case "knit":
-      return { roughness: 0.9, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color("#ffffff") };
+      // Knitted wool: art colour + knit normal/shade maps; roughness from the Sampler wool (~0.89), soft fuzz sheen
+      return { roughness: 0.89, metalness: 0, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color("#ffffff") };
     case "fabric":
       // Embroidery: thread colour + the stitch maker's normal and shade maps,
       // lit only by the 3D light (matched to Tejas's Stager render, 12 Dec)

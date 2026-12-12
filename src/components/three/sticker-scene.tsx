@@ -20,7 +20,7 @@ import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { stitchesRecipe } from "@/lib/fabric-recipes";
-import { embroideryMaker } from "@/lib/embroidery-maker";
+import { embroideryMaker, loadKnitTile } from "@/lib/embroidery-maker";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
@@ -143,7 +143,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if (cancelled) return;
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
-        : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" ? 4 : 3, art, smoothing });
+        : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" || finish === "knit" ? 4 : 3, art, smoothing });
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
           loadImage("/textures/comic/fibre.png"),
@@ -168,6 +168,12 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       let threadMaps: Awaited<ReturnType<typeof embroideryMaker>> | null = null;
       if (finish === "fabric" && art) {
         threadMaps = await embroideryMaker(state.canvas);
+        if (cancelled) return;
+      } else if (finish === "knit" && art) {
+        // Knitted wool: Embroidery's border stitches + a repeating knit height tile
+        const tile = await loadKnitTile("/textures/knit-ref/height.png");
+        if (cancelled) return;
+        threadMaps = await embroideryMaker(state.canvas, tile ?? undefined);
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
@@ -416,7 +422,7 @@ function ThreadLights() {
 }
 
 function Lights({ finish }: { finish: Finish }) {
-  if (finish === "fabric") return <ThreadLights />;
+  if (finish === "fabric" || finish === "knit") return <ThreadLights />;
   const mood = LIGHT_MOOD[finish] ?? "studio";
   const soft = mood === "soft";
   const foil = mood === "foil";

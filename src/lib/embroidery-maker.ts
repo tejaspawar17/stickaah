@@ -181,7 +181,11 @@ function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
  * The stitch maker itself, on raw pixels so it can run in a worker:
  * RGBA in -> flat thread colours, normal map and shade map out.
  */
-export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number): EmbroideryData {
+/** A tiling knit height tile (0..1); when given, art areas become knit instead of bead fill. */
+export type KnitTile = { h: Float32Array; tw: number; th: number };
+const KNIT_COLUMN = 22; // knit column width in stitch-maker pixels (x s)
+
+export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile): EmbroideryData {
   const n = w * h;
   const mask = new Uint8Array(n);
   let x0 = w, x1 = 0;
@@ -323,6 +327,21 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number): Em
     if (cnt < 20) continue;
     const isBg = i === bg;
     const fill = isBg ? 0.21 : 0.38, peak = isBg ? 0.5 : 0.66;
+    if (knit && !isBg) {
+      // knitted area: the knit tile repeats across it, no outline cord
+      const sc = (KNIT_COLUMN * s) / 64; // tile has 32 columns of 64 px
+      const { h: kh, tw, th } = knit;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const j = y * w + x;
+        if (!r[j]) continue;
+        const u = x / sc + WU[j] * P.wob, v = y / sc + WV[j] * P.wob;
+        const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+        const a = (yy: number, xx: number) => kh[(((yy % th) + th) % th) * tw + (((xx % tw) + tw) % tw)];
+        const hv = (a(y0, x0) * (1 - fx) + a(y0, x0 + 1) * fx) * (1 - fy) + (a(y0 + 1, x0) * (1 - fx) + a(y0 + 1, x0 + 1) * fx) * fy;
+        H[j] = 0.18 + 0.5 * hv;
+      }
+      continue;
+    }
     const [Srow, B, ang] = isBg ? [12.5 * s, 8 * s, 45] : [8 * s, 8 * s, -45];
     const ca = Math.cos((ang * Math.PI) / 180), sa = Math.sin((ang * Math.PI) / 180);
     const layer = new Float32Array(n);
@@ -472,7 +491,7 @@ function toCanvas(data: Uint8ClampedArray, w: number, h: number) {
  * maps. Runs in a worker so the page never freezes (falls back to the main
  * thread if workers aren't available).
  */
-export async function embroideryMaker(canvas: HTMLCanvasElement): Promise<EmbroideryMaps> {
+export async function embroideryMaker(canvas: HTMLCanvasElement, knit?: KnitTile): Promise<EmbroideryMaps> {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -483,11 +502,26 @@ export async function embroideryMaker(canvas: HTMLCanvasElement): Promise<Embroi
     out = await new Promise<EmbroideryData>((resolve, reject) => {
       worker.onmessage = (e: MessageEvent<EmbroideryData>) => resolve(e.data);
       worker.onerror = (e) => reject(e);
-      worker.postMessage({ px, w, h }, [px.buffer]);
+      worker.postMessage({ px, w, h, knit }, [px.buffer]);
     }).finally(() => worker.terminate());
   } catch {
-    out = buildEmbroidery(ctx.getImageData(0, 0, w, h).data, w, h);
+    out = buildEmbroidery(ctx.getImageData(0, 0, w, h).data, w, h, knit);
   }
   ctx.putImageData(new ImageData(new Uint8ClampedArray(out.colour), w, h), 0, 0);
   return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah) };
+}
+
+/** Loads a grey knit height tile (0..1) from an image URL. */
+export async function loadKnitTile(src: string): Promise<KnitTile | null> {
+  const img = new Image();
+  img.src = src;
+  try { await img.decode(); } catch { return null; }
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const hh = new Float32Array(c.width * c.height);
+  for (let j = 0; j < hh.length; j++) hh[j] = d[j * 4] / 255;
+  return { h: hh, tw: c.width, th: c.height };
 }
