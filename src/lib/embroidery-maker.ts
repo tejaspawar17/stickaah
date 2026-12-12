@@ -17,6 +17,7 @@
 import { traceLoops } from "./contour";
 
 export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement };
+export type EmbroideryData = { colour: Uint8ClampedArray; normal: Uint8ClampedArray; ao: Uint8ClampedArray; w: number; h: number; aw: number; ah: number };
 
 // Approved settings (round6-params.txt)
 const P = {
@@ -177,19 +178,18 @@ function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
 }
 
 /**
- * Rewrites the canvas as flat thread colours and returns the stitch maps.
+ * The stitch maker itself, on raw pixels so it can run in a worker:
+ * RGBA in -> flat thread colours, normal map and shade map out.
  */
-export function embroideryMaker(canvas: HTMLCanvasElement): EmbroideryMaps {
-  const w = canvas.width, h = canvas.height, n = w * h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const img = ctx.getImageData(0, 0, w, h);
-  const px = img.data;
+export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number): EmbroideryData {
+  const n = w * h;
   const mask = new Uint8Array(n);
   let x0 = w, x1 = 0;
   for (let j = 0; j < n; j++) if (px[j * 4 + 3] >= 128) { mask[j] = 1; const x = j % w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
   // Stitch size keeps the approved proportion to the patch (1660 px reference)
-  const s = Math.max(0.45, (x1 - x0) / REF_PATCH);
+  // x1.25: the app shows the sticker smaller than the Stager render, so
+  // stitches a touch bigger keep the same read on screen
+  const s = Math.max(0.45, ((x1 - x0) / REF_PATCH) * 1.25);
 
   // 1. thread colours
   const cent = palette(px, mask);
@@ -417,34 +417,26 @@ export function embroideryMaker(canvas: HTMLCanvasElement): EmbroideryMaps {
     const f = 1 - 0.1 * L;
     px[j * 4] = c[0] * f; px[j * 4 + 1] = c[1] * f; px[j * 4 + 2] = c[2] * f; px[j * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
 
   // 6. normal map (canvas layout: the texture flips it, so green uses +dh/dy)
-  const normal = document.createElement("canvas");
-  normal.width = w; normal.height = h;
-  const nctx = normal.getContext("2d")!;
-  const nimg = nctx.createImageData(w, h);
+  const nimg = new Uint8ClampedArray(n * 4);
   const k = P.normal * s;
   const at = (x: number, y: number) => Hb[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dx = ((at(x + 1, y) - at(x - 1, y)) / 2) * k, dy = ((at(x, y + 1) - at(x, y - 1)) / 2) * k;
     const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    nimg.data[i] = (-dx / l * 0.5 + 0.5) * 255;
-    nimg.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
-    nimg.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
-    nimg.data[i + 3] = 255;
+    nimg[i] = (-dx / l * 0.5 + 0.5) * 255;
+    nimg[i + 1] = (dy / l * 0.5 + 0.5) * 255;
+    nimg[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+    nimg[i + 3] = 255;
   }
-  nctx.putImageData(nimg, 0, 0);
 
   // 7. shade map: how much of the sky each point sees past the raised stitches (half size)
   const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2);
   const Hs = new Float32Array(aw * ah);
   const mmPerPx = 200 / 2048 / s; // reference: 20 cm across 2048 px
   for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) Hs[y * aw + x] = Hb[Math.min(h - 1, y * 2) * w + Math.min(w - 1, x * 2)] * 1.5; // height in mm
-  const ao = document.createElement("canvas");
-  ao.width = aw; ao.height = ah;
-  const actx = ao.getContext("2d")!;
-  const aimg = actx.createImageData(aw, ah);
+  const aimg = new Uint8ClampedArray(aw * ah * 4);
   const dirs = 12, radii = [1, 2, 4, 7, 11, 16, 24];
   for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
     const j = y * aw + x, h0 = Hs[j];
@@ -462,9 +454,40 @@ export function embroideryMaker(canvas: HTMLCanvasElement): EmbroideryMaps {
       occ += best / Math.hypot(1, best); // sin of the horizon angle
     }
     const v = Math.max(0, Math.min(1, 1 - occ / dirs)) * 255, i = j * 4;
-    aimg.data[i] = aimg.data[i + 1] = aimg.data[i + 2] = v;
-    aimg.data[i + 3] = 255;
+    aimg[i] = aimg[i + 1] = aimg[i + 2] = v;
+    aimg[i + 3] = 255;
   }
-  actx.putImageData(aimg, 0, 0);
-  return { normal, ao };
+  return { colour: px, normal: nimg, ao: aimg, w, h, aw, ah };
+}
+
+function toCanvas(data: Uint8ClampedArray, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+  return c;
+}
+
+/**
+ * Rewrites the sticker canvas as flat thread colours and returns the stitch
+ * maps. Runs in a worker so the page never freezes (falls back to the main
+ * thread if workers aren't available).
+ */
+export async function embroideryMaker(canvas: HTMLCanvasElement): Promise<EmbroideryMaps> {
+  const w = canvas.width, h = canvas.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  let out: EmbroideryData;
+  try {
+    const worker = new Worker(new URL("./embroidery.worker.ts", import.meta.url));
+    out = await new Promise<EmbroideryData>((resolve, reject) => {
+      worker.onmessage = (e: MessageEvent<EmbroideryData>) => resolve(e.data);
+      worker.onerror = (e) => reject(e);
+      worker.postMessage({ px, w, h }, [px.buffer]);
+    }).finally(() => worker.terminate());
+  } catch {
+    out = buildEmbroidery(ctx.getImageData(0, 0, w, h).data, w, h);
+  }
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(out.colour), w, h), 0, 0);
+  return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah) };
 }

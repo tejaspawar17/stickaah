@@ -165,8 +165,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       }
       // Embroidery: the stitch maker turns the flat sticker into thread
       // colours plus a stitch normal map and shade map (no painted shading)
-      let threadMaps: ReturnType<typeof embroideryMaker> | null = null;
-      if (finish === "fabric" && art) threadMaps = embroideryMaker(state.canvas);
+      let threadMaps: Awaited<ReturnType<typeof embroideryMaker>> | null = null;
+      if (finish === "fabric" && art) {
+        threadMaps = await embroideryMaker(state.canvas);
+        if (cancelled) return;
+      }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
       if (finish === "crumpled") {
         applyMockup(state.canvas, { displace: displaceArgs });
@@ -501,7 +504,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
           {!(i === 0 && domed) && <planeGeometry args={[w, h]} />}
           {i === 0 ? (
             <meshPhysicalMaterial
-              key={finish}
+              key={`${finish}-${surface ? "n" : ""}${shade ? "a" : ""}`}
               map={texture}
               alphaTest={0.5}
               side={THREE.FrontSide}
