@@ -182,8 +182,8 @@ function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
  * RGBA in -> flat thread colours, normal map and shade map out.
  */
 /** A tiling knit height tile (0..1); when given, art areas become knit instead of bead fill. */
-export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number };
-const KNIT_COLUMN = 22; // knit column width in stitch-maker pixels (x s)
+export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number; id?: Int32Array; ids?: number };
+const KNIT_ACROSS = 42; // knit columns across the whole patch (~45 across the art, like Tejas's ref)
 
 /**
  * Our own knitted-wool height tile (stockinette): each column is a stack of
@@ -199,11 +199,12 @@ export function makeKnitTile(): KnitTile {
   const vn = (z: number, sd: number) => { const i = Math.floor(z); let f = z - i; f = f * f * (3 - 2 * f); return hs(i, sd, 7) * (1 - f) + hs(i + 1, sd, 7) * f; };
   const th = (K.theta * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
   const raw = new Float32Array(N * N);
+  const id = new Int32Array(N * N);
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
     const u = px / cw, v = py / cw;
     const col = Math.floor(u), fu = u - col - 0.5, au = Math.abs(fu), side = fu < 0 ? -1 : 1;
     const vr = v / K.rowH;
-    let H = 0;
+    let H = 0, bestQ = -1e9, bestId = 0;
     for (let dr = -1; dr <= 1; dr++) {
       const row = Math.floor(vr) + dr;
       const cm = ((col % COLS) + COLS) % COLS, rm = ((row % ROWS) + ROWS) % ROWS;
@@ -213,6 +214,7 @@ export function makeKnitTile(): KnitTile {
       const x = au - K.cx, y = v - cy;
       const t = (y * c + x * sn) / (K.La * sz), w = (x * c - y * sn) / (K.Wa * sz);
       const q = 1 - t * t - w * w;
+      if (q > bestQ) { bestQ = q; bestId = (cm * ROWS + rm) * 2 + (side > 0 ? 1 : 0); }
       if (q <= 0) continue;
       const prof = Math.pow(Math.sqrt(q), K.pw);
       const fib = 1 + K.fib * (2 * (0.6 * vn(w * 9 + t * 0.8, seed * 91) + 0.4 * vn(w * 21 - t * 1.3, seed * 53)) - 1);
@@ -222,6 +224,7 @@ export function makeKnitTile(): KnitTile {
     }
     const body = Math.pow(Math.max(0, 1 - (au / K.bw) ** 4), 0.5) * K.body;
     raw[py * N + px] = 0.3 + 0.7 * Math.min(1, Math.max(H, body));
+    id[py * N + px] = bestId;
   }
   // soft wrap blur (~0.8 px), then stretch to the reference's height spread
   const b = new Float32Array(N * N);
@@ -236,10 +239,11 @@ export function makeKnitTile(): KnitTile {
   const sorted = Float32Array.from(b).sort();
   const lo = sorted[Math.floor(sorted.length * 0.05)], hi = sorted[Math.floor(sorted.length * 0.95)];
   for (let j = 0; j < b.length; j++) b[j] = Math.min(1, Math.max(0, ((b[j] - lo) / (hi - lo)) * 0.6 + 0.38));
-  return { h: b, tw: N, th: N, cols: COLS };
+  return { h: b, tw: N, th: N, cols: COLS, id, ids: COLS * ROWS * 2 };
 }
 
 export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile): EmbroideryData {
+  const orig = knit ? px.slice() : null;
   const n = w * h;
   const mask = new Uint8Array(n);
   let x0 = w, x1 = 0;
@@ -251,7 +255,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
 
   // 1. thread colours
   const cent = palette(px, mask);
-  const K = cent.length;
+  let K = cent.length;
   let lab = new Int8Array(n).fill(-1);
   for (let j = 0; j < n; j++) {
     if (!mask[j]) continue;
@@ -369,8 +373,31 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     if (area[i] > total * 0.05 && L > bestL) { bestL = L; bg = i; }
   }
 
+  // Knit: only the outer border keeps the white twill; enclosed areas of the
+  // same colour (eye whites) are knitted like the rest of the art
+  if (knit) {
+    const seen = new Uint8Array(n), stack: number[] = [];
+    for (let j = 0; j < n; j++) {
+      if (lab[j] !== bg) continue;
+      const x = j % w, y = (j / w) | 0;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || lab[j - 1] < 0 || lab[j + 1] < 0 || lab[j - w] < 0 || lab[j + w] < 0) { seen[j] = 1; stack.push(j); }
+    }
+    while (stack.length) {
+      const j = stack.pop()!, x = j % w;
+      for (const k of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) {
+        if (k < 0 || k >= n || seen[k] || lab[k] !== bg) continue;
+        seen[k] = 1; stack.push(k);
+      }
+    }
+    let inner = false;
+    for (let j = 0; j < n; j++) if (lab[j] === bg && !seen[j]) { lab[j] = K; inner = true; }
+    if (inner) { cent.push(cent[bg]); K++; }
+  }
+
   // 4. height field
   const H = new Float32Array(n);
+  // knit: which stitch each pixel belongs to (one yarn colour per stitch)
+  const cellOf = knit?.id ? new Float64Array(n).fill(-1) : null;
   const WU = field(w, h, 14 * s, 1), WV = field(w, h, 14 * s, 2), PK = field(w, h, 60 * s, 3);
   const R = rng(7);
   const Wc = P.Wc * s, Pc = P.Pc * s;
@@ -383,7 +410,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     const fill = isBg ? 0.21 : 0.38, peak = isBg ? 0.5 : 0.66;
     if (knit && !isBg) {
       // knitted area: the knit tile repeats across it, no outline cord
-      const sc = (KNIT_COLUMN * s) / (knit.tw / knit.cols); // tile px per maker px
+      const sc = ((x1 - x0) / KNIT_ACROSS) / (knit.tw / knit.cols); // maker px per tile px
       const { h: kh, tw, th } = knit;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const j = y * w + x;
@@ -392,6 +419,12 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
         const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
         const a = (yy: number, xx: number) => kh[(((yy % th) + th) % th) * tw + (((xx % tw) + tw) % tw)];
         const hv = (a(y0, x0) * (1 - fx) + a(y0, x0 + 1) * fx) * (1 - fy) + (a(y0 + 1, x0) * (1 - fx) + a(y0 + 1, x0 + 1) * fx) * fy;
+        if (knit.id && cellOf) {
+          const xr = Math.round(u), yr = Math.round(v);
+          const tx = Math.floor(xr / tw), ty = Math.floor(yr / th);
+          const lid = knit.id[(((yr % th) + th) % th) * tw + (((xr % tw) + tw) % tw)];
+          cellOf[j] = ((ty + 64) * 256 + (tx + 64)) * (knit.ids ?? 1) + lid;
+        }
         H[j] = 0.18 + 0.5 * hv;
       }
       continue;
@@ -481,11 +514,23 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   for (let j = 0; j < n; j++) if (lab[j] >= 0) H[j] += PK[j] * P.puck;
   const Hb = blur(H, w, h, P.blur * s);
 
-  // 5. flat thread colours (art colour, ~10% darker for light threads)
+  // 5. flat thread colours (art colour, ~10% darker for light threads).
+  // Knit: every stitch is one yarn colour, the average of the art under it.
+  const yarn = new Map<number, number[]>();
+  if (cellOf && orig) {
+    for (let j = 0; j < n; j++) {
+      const k = cellOf[j];
+      if (k < 0 || orig[j * 4 + 3] < 128) continue;
+      let a = yarn.get(k);
+      if (!a) { a = [0, 0, 0, 0]; yarn.set(k, a); }
+      a[0] += orig[j * 4]; a[1] += orig[j * 4 + 1]; a[2] += orig[j * 4 + 2]; a[3]++;
+    }
+  }
   for (let j = 0; j < n; j++) {
     const i = lab[j];
     if (i < 0) { px[j * 4 + 3] = 0; continue; }
-    const c = cent[i];
+    const yk = cellOf ? yarn.get(cellOf[j]) : undefined;
+    const c = yk && yk[3] ? [yk[0] / yk[3], yk[1] / yk[3], yk[2] / yk[3]] : cent[i];
     const L = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
     const f = 1 - 0.1 * L;
     px[j * 4] = c[0] * f; px[j * 4 + 1] = c[1] * f; px[j * 4 + 2] = c[2] * f; px[j * 4 + 3] = 255;
