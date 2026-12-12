@@ -20,7 +20,7 @@ import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { stitchesRecipe } from "@/lib/fabric-recipes";
-import { embroideryMaker, loadKnitTile } from "@/lib/embroidery-maker";
+import { embroideryMaker } from "@/lib/embroidery-maker";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
@@ -173,10 +173,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         if (cancelled) return;
       } else if (finish === "knit" && art) {
         // Knitted wool: Embroidery's border stitches + a repeating knit height tile
-        // DEBUG-REMOVE: ?knitref=1 uses Tejas's Sampler height map for the side-by-side
-        const ref = typeof location !== "undefined" && location.search.includes("knitref") ? await loadKnitTile("/textures/knit-ref/height.png") : null;
-        if (cancelled) return;
-        threadMaps = await embroideryMaker(state.canvas, ref ?? true);
+        threadMaps = await embroideryMaker(state.canvas, true);
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
