@@ -182,7 +182,7 @@ function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
  * RGBA in -> flat thread colours, normal map and shade map out.
  */
 /** A tiling knit height tile (0..1); when given, art areas become knit instead of bead fill. */
-export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number; id?: Int32Array; ids?: number };
+export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number; rows?: number; id?: Int32Array };
 const KNIT_ACROSS = 42; // knit columns across the whole patch (~45 across the art, like Tejas's ref)
 
 /**
@@ -193,11 +193,11 @@ const KNIT_ACROSS = 42; // knit columns across the whole patch (~45 across the a
  * profile corr 0.97, same height spread. 8 columns x 19 rows, 512 px, tiles.
  */
 export function makeKnitTile(): KnitTile {
-  const N = 512, COLS = 8, ROWS = 19, cw = N / COLS;
-  const K = { theta: 35, La: 0.48, Wa: 0.18, pw: 0.8, cx: 0.22, fib: 0.12, ramp: 0.7, rowH: COLS / ROWS, body: 0.25, bw: 0.47, jit: 0.04, sizeV: 0.08 };
+  const N = 1024, COLS = 16, ROWS = 38, cw = N / COLS; // big repeat so it never reads as a grid
+  const K = { theta: 35, La: 0.48, Wa: 0.18, pw: 0.8, cx: 0.22, fib: 0.12, ramp: 0.7, rowH: COLS / ROWS, body: 0.25, bw: 0.47, jit: 0.06, sizeV: 0.12, tiltJ: 0.07, topV: 0.16, fuzz: 0.07 };
   const hs = (a: number, b: number, c: number) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
   const vn = (z: number, sd: number) => { const i = Math.floor(z); let f = z - i; f = f * f * (3 - 2 * f); return hs(i, sd, 7) * (1 - f) + hs(i + 1, sd, 7) * f; };
-  const th = (K.theta * Math.PI) / 180, c = Math.cos(th), sn = Math.sin(th);
+  const th = (K.theta * Math.PI) / 180;
   const raw = new Float32Array(N * N);
   const id = new Int32Array(N * N);
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
@@ -212,14 +212,17 @@ export function makeKnitTile(): KnitTile {
       const sz = 1 + K.sizeV * (2 * seed - 1);
       const cy = (row + 0.5 + (K.jit * (2 * hs(rm, cm, side + 3) - 1)) / K.rowH) * K.rowH;
       const x = au - K.cx, y = v - cy;
-      const t = (y * c + x * sn) / (K.La * sz), w = (x * c - y * sn) / (K.Wa * sz);
+      // every stitch a little different: lean, size, height
+      const tj = (hs(cm * 3.7, rm, side + 9) * 2 - 1) * K.tiltJ, cc = Math.cos(th + tj), ss = Math.sin(th + tj);
+      const t = (y * cc + x * ss) / (K.La * sz), w = (x * cc - y * ss) / (K.Wa * sz);
       const q = 1 - t * t - w * w;
-      if (q > bestQ) { bestQ = q; bestId = (cm * ROWS + rm) * 2 + (side > 0 ? 1 : 0); }
+      if (q > bestQ) { bestQ = q; bestId = ((row + 1) * COLS + col) * 2 + (side > 0 ? 1 : 0); } // unwrapped row, so stitches crossing the tile edge keep one id
       if (q <= 0) continue;
       const prof = Math.pow(Math.sqrt(q), K.pw);
-      const fib = 1 + K.fib * (2 * (0.6 * vn(w * 9 + t * 0.8, seed * 91) + 0.4 * vn(w * 21 - t * 1.3, seed * 53)) - 1);
+      const fib = 1 + K.fib * (2 * (0.6 * vn(w * 9 + t * 0.8, seed * 91) + 0.4 * vn(w * 21 - t * 1.3, seed * 53)) - 1)
+        + K.fuzz * (2 * vn(w * 43 + t * 4.1, seed * 17) - 1) * (0.5 + 0.5 * vn(t * 3 + w, seed * 29)); // fine fuzzy fibres
       const ramp = 1 - K.ramp * Math.min(1, Math.max(0, (t + 1) / 2));
-      const hv = prof * ramp * fib * (0.9 + 0.1 * seed);
+      const hv = prof * ramp * fib * (1 - K.topV * hs(rm, cm * 1.9, side + 5));
       if (hv > H) H = hv;
     }
     const body = Math.pow(Math.max(0, 1 - (au / K.bw) ** 4), 0.5) * K.body;
@@ -239,7 +242,7 @@ export function makeKnitTile(): KnitTile {
   const sorted = Float32Array.from(b).sort();
   const lo = sorted[Math.floor(sorted.length * 0.05)], hi = sorted[Math.floor(sorted.length * 0.95)];
   for (let j = 0; j < b.length; j++) b[j] = Math.min(1, Math.max(0, ((b[j] - lo) / (hi - lo)) * 0.6 + 0.38));
-  return { h: b, tw: N, th: N, cols: COLS, id, ids: COLS * ROWS * 2 };
+  return { h: b, tw: N, th: N, cols: COLS, rows: ROWS, id };
 }
 
 export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile): EmbroideryData {
@@ -423,7 +426,10 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
           const xr = Math.round(u), yr = Math.round(v);
           const tx = Math.floor(xr / tw), ty = Math.floor(yr / th);
           const lid = knit.id[(((yr % th) + th) % th) * tw + (((xr % tw) + tw) % tw)];
-          cellOf[j] = ((ty + 64) * 256 + (tx + 64)) * (knit.ids ?? 1) + lid;
+          // global stitch id: tile position + the stitch's unwrapped row/column
+          const kc = knit.cols, kr = knit.rows ?? 1, sd = lid & 1, cr = lid >> 1;
+          const gr = ty * kr + Math.floor(cr / kc) - 1, gc = tx * kc + (cr % kc);
+          cellOf[j] = ((gr + 4096) * 8192 + (gc + 4096)) * 2 + sd;
         }
         H[j] = 0.18 + 0.5 * hv;
       }
