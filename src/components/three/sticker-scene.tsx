@@ -129,6 +129,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const [cord, setCord] = React.useState<KnitCord | null>(null);
   const [shade, setShade] = React.useState<THREE.Texture | null>(null);
   const [hair, setHair] = React.useState<THREE.Texture | null>(null);
+  const [relief, setRelief] = React.useState<THREE.Texture | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
@@ -207,6 +208,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
           old?.dispose();
           return hairTex;
         });
+        const reliefTex = threadMaps.height ? new THREE.CanvasTexture(threadMaps.height) : null;
+        setRelief((old) => {
+          old?.dispose();
+          return reliefTex;
+        });
         setCord(null);
       } else if ((SURFACE_FINISHES as readonly string[]).includes(finish)) {
         const tile = await loadTile(finish as SurfaceKind);
@@ -221,10 +227,12 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         });
         setShade(null);
         setHair(null);
+        setRelief(null);
       } else {
         setSurface(null);
         setShade(null);
         setHair(null);
+        setRelief(null);
         setCord(null);
       }
       // Holo: which parts get white ink under the print (no film there)
@@ -252,7 +260,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       cancelled = true;
     };
   }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate, knitSize]);
-  return { texture: state.tex, aspect, surface, shade, hair, puff, inflated, cord };
+  return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord };
 }
 
 /** Material settings for a finish, plus the art-aligned surface normal if it has one. */
@@ -280,7 +288,10 @@ function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.T
  * stacked just above it, each keeping fewer strands than the one below, so
  * the tips thin out and the roots look denser and darker.
  */
-function Fuzz({ w, h, texture, fuzz, geometry, hair }: { w: number; h: number; texture: THREE.Texture; fuzz: NonNullable<ReturnType<typeof finishBody>["fuzz"]>; geometry?: THREE.BufferGeometry | null; hair?: THREE.Texture | null }) {
+/** Knit relief: how far the knit height map really raises the surface (world units, sticker ~2 wide). */
+const KNIT_RELIEF = 0.05;
+
+function Fuzz({ w, h, texture, fuzz, geometry, hair, relief }: { w: number; h: number; texture: THREE.Texture; fuzz: NonNullable<ReturnType<typeof finishBody>["fuzz"]>; geometry?: THREE.BufferGeometry | null; hair?: THREE.Texture | null; relief?: Partial<THREE.MeshStandardMaterialParameters> }) {
   const maps = useFinishMaps();
   const strands = React.useMemo(() => {
     const t = maps.strands.clone();
@@ -298,6 +309,7 @@ function Fuzz({ w, h, texture, fuzz, geometry, hair }: { w: number; h: number; t
             {!geometry && <planeGeometry args={[w, h]} />}
             <meshStandardMaterial
               map={texture}
+              {...relief}
               alphaMap={hair ?? strands}
               alphaTest={hair ? 0.05 + 0.9 * k : 0.3 + 0.62 * k}
               color={new THREE.Color(tone, tone, tone)}
@@ -458,7 +470,7 @@ function Lights({ finish }: { finish: Finish }) {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const { texture, aspect, surface, shade, hair, puff, inflated, cord } = useStickerTexture(borderMm, finish);
+  const { texture, aspect, surface, shade, hair, relief, puff, inflated, cord } = useStickerTexture(borderMm, finish);
   const inflate = useEditor((s) => s.inflate);
   const puffiness = useEditor((s) => s.puffiness) / 100;
   const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
@@ -504,11 +516,15 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   }, [cushion]);
   const domedPuff = React.useMemo(() => (!cushion && puff && amount ? puffGeometry(w, h, puff, amount) : null), [cushion, puff, amount, w, h]);
   React.useEffect(() => () => domedPuff?.dispose(), [domedPuff]);
-  const domed = cushion?.front ?? domedPuff;
+  // Knit: a finely divided sheet so the knit height can really raise the surface
+  const reliefSheet = React.useMemo(() => (relief && !cushion && !domedPuff ? new THREE.PlaneGeometry(w, h, 640, Math.max(8, Math.round((640 * h) / w))) : null), [relief, cushion, domedPuff, w, h]);
+  React.useEffect(() => () => reliefSheet?.dispose(), [reliefSheet]);
+  const domed = cushion?.front ?? domedPuff ?? reliefSheet;
+  const reliefProps = relief ? { displacementMap: relief, displacementScale: KNIT_RELIEF, displacementBias: -KNIT_RELIEF * 0.45 } : {};
   return (
     <group ref={group}>
       {cord && <RaisedCord cord={cord} w={w} h={h} />}
-      {body.fuzz && (finish !== "knit" || hair) && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} geometry={domed} hair={finish === "knit" ? hair : null} />}
+      {body.fuzz && (finish !== "knit" || hair) && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} geometry={domed} hair={finish === "knit" ? hair : null} relief={reliefProps} />}
       {cushion && (
         <mesh geometry={cushion.back}>
           <meshStandardMaterial alphaMap={texture} alphaTest={0.5} color={body.edge} roughness={0.95} side={THREE.BackSide} />
@@ -519,11 +535,12 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
           {!(i === 0 && domed) && <planeGeometry args={[w, h]} />}
           {i === 0 ? (
             <meshPhysicalMaterial
-              key={`${finish}-${surface ? "n" : ""}${shade ? "a" : ""}`}
+              key={`${finish}-${surface ? "n" : ""}${shade ? "a" : ""}${relief ? "d" : ""}`}
               map={texture}
               alphaTest={0.5}
               side={THREE.FrontSide}
               {...props}
+              {...reliefProps}
               {...(BAKED_FINISHES.includes(finish) ? bakedProps(texture) : {})}
             />
           ) : (

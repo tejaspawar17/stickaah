@@ -16,8 +16,8 @@
  */
 import { traceLoops } from "./contour";
 
-export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement; fuzz?: HTMLCanvasElement };
-export type EmbroideryData = { colour: Uint8ClampedArray; normal: Uint8ClampedArray; ao: Uint8ClampedArray; fuzz?: Uint8ClampedArray; w: number; h: number; aw: number; ah: number };
+export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement; fuzz?: HTMLCanvasElement; height?: HTMLCanvasElement };
+export type EmbroideryData = { colour: Uint8ClampedArray; normal: Uint8ClampedArray; ao: Uint8ClampedArray; fuzz?: Uint8ClampedArray; height?: Uint8ClampedArray; w: number; h: number; aw: number; ah: number };
 
 // Approved settings (round6-params.txt)
 const P = {
@@ -182,7 +182,8 @@ function palette(px: Uint8ClampedArray, mask: Uint8Array, maxK = 6) {
  * RGBA in -> flat thread colours, normal map and shade map out.
  */
 /** A tiling knit height tile (0..1); when given, art areas become knit instead of bead fill. */
-export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number; rows?: number; id?: Int32Array };
+export type KnitTile = { h: Float32Array; tw: number; th: number; cols: number; rows?: number; id?: Int32Array; heather?: Float32Array };
+const KNIT_HEATHER = 0.14; // +-14% lightness between fibres
 const KNIT_ACROSS = 42; // knit columns across the whole patch (~45 across the art, like Tejas's ref)
 
 /**
@@ -200,11 +201,12 @@ export function makeKnitTile(): KnitTile {
   const th = (K.theta * Math.PI) / 180;
   const raw = new Float32Array(N * N);
   const id = new Int32Array(N * N);
+  const heather = new Float32Array(N * N).fill(0.5); // fibre-to-fibre lightness of the yarn, 0..1
   for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
     const u = px / cw, v = py / cw;
     const col = Math.floor(u), fu = u - col - 0.5, au = Math.abs(fu), side = fu < 0 ? -1 : 1;
     const vr = v / K.rowH;
-    let H = 0, bestQ = -1e9, bestId = 0;
+    let H = 0, bestQ = -1e9, bestId = 0, heat = 0.5;
     for (let dr = -1; dr <= 1; dr++) {
       const row = Math.floor(vr) + dr;
       const cm = ((col % COLS) + COLS) % COLS, rm = ((row % ROWS) + ROWS) % ROWS;
@@ -225,11 +227,12 @@ export function makeKnitTile(): KnitTile {
         + K.fuzz * (2 * vn(w * 43 + t * 4.1, seed * 17) - 1) * (0.5 + 0.5 * vn(t * 3 + w, seed * 29)); // fine fuzzy fibres
       const ramp = 1 - K.ramp * Math.min(1, Math.max(0, (t + 1) / 2));
       const hv = prof * ramp * fib * (1 - K.topV * hs(rm, cm * 1.9, side + 5));
-      if (hv > H) H = hv;
+      if (hv > H) { H = hv; heat = 0.65 * vn(w * 16 + t * 0.5, seed * 71) + 0.35 * vn(w * 37 - t, seed * 13); }
     }
     const body = Math.pow(Math.max(0, 1 - (au / K.bw) ** 4), 0.5) * K.body;
     raw[py * N + px] = 0.3 + 0.7 * Math.min(1, Math.max(H, body));
     id[py * N + px] = bestId;
+    heather[py * N + px] = heat;
   }
   // soft wrap blur (~0.8 px), then stretch to the reference's height spread
   const b = new Float32Array(N * N);
@@ -244,7 +247,7 @@ export function makeKnitTile(): KnitTile {
   const sorted = Float32Array.from(b).sort();
   const lo = sorted[Math.floor(sorted.length * 0.05)], hi = sorted[Math.floor(sorted.length * 0.95)];
   for (let j = 0; j < b.length; j++) b[j] = Math.min(1, Math.max(0, ((b[j] - lo) / (hi - lo)) * 0.6 + 0.38));
-  return { h: b, tw: N, th: N, cols: COLS, rows: ROWS, id };
+  return { h: b, tw: N, th: N, cols: COLS, rows: ROWS, id, heather };
 }
 
 export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile): EmbroideryData {
@@ -403,6 +406,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   const H = new Float32Array(n);
   // knit: which stitch each pixel belongs to (one yarn colour per stitch)
   const cellOf = knit?.id ? new Float64Array(n).fill(-1) : null;
+  const heatAt = knit?.heather ? new Float32Array(n).fill(0.5) : null;
   const WU = field(w, h, 14 * s, 1), WV = field(w, h, 14 * s, 2), PK = field(w, h, 60 * s, 3);
   const R = rng(7);
   const Wc = P.Wc * s, Pc = P.Pc * s;
@@ -432,6 +436,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
           const kc = knit.cols, kr = knit.rows ?? 1, sd = lid & 1, cr = lid >> 1;
           const gr = ty * kr + Math.floor(cr / kc) - 1, gc = tx * kc + (cr % kc);
           cellOf[j] = ((gr + 4096) * 8192 + (gc + 4096)) * 2 + sd;
+          if (heatAt && knit.heather) heatAt[j] = knit.heather[(((yr % th) + th) % th) * tw + (((xr % tw) + tw) % tw)];
         }
         H[j] = 0.18 + 0.5 * hv;
       }
@@ -540,7 +545,8 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     const yk = cellOf ? yarn.get(cellOf[j]) : undefined;
     const c = yk && yk[3] ? [yk[0] / yk[3], yk[1] / yk[3], yk[2] / yk[3]] : cent[i];
     const L = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
-    const f = 1 - 0.1 * L;
+    // heathered yarn: each fibre a touch lighter or darker (yarn colour, not shading)
+    const f = (1 - 0.1 * L) * (heatAt && cellOf && cellOf[j] >= 0 ? 1 + KNIT_HEATHER * (heatAt[j] - 0.5) * 2 : 1);
     px[j * 4] = c[0] * f; px[j * 4 + 1] = c[1] * f; px[j * 4 + 2] = c[2] * f; px[j * 4 + 3] = 255;
   }
 
@@ -596,7 +602,16 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
       fz[i] = fz[i + 1] = fz[i + 2] = fz[i + 3] = v;
     }
   }
-  return { colour: px, normal: nimg, ao: aimg, fuzz: fz, w, h, aw, ah };
+  // 9. knit: the height itself (half size) so the surface can really rise
+  let hz: Uint8ClampedArray | undefined;
+  if (cellOf) {
+    hz = new Uint8ClampedArray(aw * ah * 4);
+    for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+      const j = Math.min(h - 1, y * 2) * w + Math.min(w - 1, x * 2), i = (y * aw + x) * 4;
+      hz[i] = hz[i + 1] = hz[i + 2] = Math.min(1, Math.max(0, Hb[j])) * 255; hz[i + 3] = 255;
+    }
+  }
+  return { colour: px, normal: nimg, ao: aimg, fuzz: fz, height: hz, w, h, aw, ah };
 }
 
 function toCanvas(data: Uint8ClampedArray, w: number, h: number) {
@@ -628,7 +643,7 @@ export async function embroideryMaker(canvas: HTMLCanvasElement, knit?: KnitTile
     out = buildEmbroidery(ctx.getImageData(0, 0, w, h).data, w, h, knit === true ? makeKnitTile() : knit);
   }
   ctx.putImageData(new ImageData(new Uint8ClampedArray(out.colour), w, h), 0, 0);
-  return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah), fuzz: out.fuzz ? toCanvas(out.fuzz, out.aw, out.ah) : undefined };
+  return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah), fuzz: out.fuzz ? toCanvas(out.fuzz, out.aw, out.ah) : undefined, height: out.height ? toCanvas(out.height, out.aw, out.ah) : undefined };
 }
 
 /** Loads a grey knit height tile (0..1) from an image URL. */
