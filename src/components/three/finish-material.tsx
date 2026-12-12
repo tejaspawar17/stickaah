@@ -132,6 +132,9 @@ export function finishBody(finish: Finish): FinishBody {
       return { layers: 14, gap: 0.0055, edge: "#f7f3ea" };
     case "flock":
       return { layers: 6, gap: 0.004, edge: "#f4efe3", fuzz: { shells: 6, length: 0.012, repeat: 5 } };
+    case "knit":
+      // loose wool hairs: alpha comes from the stitch maker's hair map (repeat unused)
+      return { layers: 6, gap: 0.004, edge: "#f4efe3", fuzz: { shells: 6, length: 0.008, repeat: 1 } };
     case "fleece":
       return { layers: 6, gap: 0.004, edge: "#f4efe3", fuzz: { shells: 10, length: 0.03, repeat: 3.2 } };
     default:

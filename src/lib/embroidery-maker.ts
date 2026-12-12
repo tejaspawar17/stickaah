@@ -16,8 +16,8 @@
  */
 import { traceLoops } from "./contour";
 
-export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement };
-export type EmbroideryData = { colour: Uint8ClampedArray; normal: Uint8ClampedArray; ao: Uint8ClampedArray; w: number; h: number; aw: number; ah: number };
+export type EmbroideryMaps = { normal: HTMLCanvasElement; ao: HTMLCanvasElement; fuzz?: HTMLCanvasElement };
+export type EmbroideryData = { colour: Uint8ClampedArray; normal: Uint8ClampedArray; ao: Uint8ClampedArray; fuzz?: Uint8ClampedArray; w: number; h: number; aw: number; ah: number };
 
 // Approved settings (round6-params.txt)
 const P = {
@@ -194,7 +194,7 @@ const KNIT_ACROSS = 42; // knit columns across the whole patch (~45 across the a
  */
 export function makeKnitTile(): KnitTile {
   const N = 1024, COLS = 16, ROWS = 38, cw = N / COLS; // big repeat so it never reads as a grid
-  const K = { theta: 35, La: 0.48, Wa: 0.18, pw: 0.8, cx: 0.22, fib: 0.12, ramp: 0.7, rowH: COLS / ROWS, body: 0.25, bw: 0.47, jit: 0.06, sizeV: 0.12, tiltJ: 0.07, topV: 0.16, fuzz: 0.07 };
+  const K = { theta: 35, La: 0.48, Wa: 0.18, pw: 0.8, cx: 0.22, fib: 0.12, ramp: 0.7, rowH: COLS / ROWS, body: 0.25, bw: 0.47, jit: 0.06, sizeV: 0.12, tiltJ: 0.07, topV: 0.16, fuzz: 0.07, twist: 0.5, plyD: 0.3 };
   const hs = (a: number, b: number, c: number) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
   const vn = (z: number, sd: number) => { const i = Math.floor(z); let f = z - i; f = f * f * (3 - 2 * f); return hs(i, sd, 7) * (1 - f) + hs(i + 1, sd, 7) * f; };
   const th = (K.theta * Math.PI) / 180;
@@ -219,7 +219,9 @@ export function makeKnitTile(): KnitTile {
       if (q > bestQ) { bestQ = q; bestId = ((row + 1) * COLS + col) * 2 + (side > 0 ? 1 : 0); } // unwrapped row, so stitches crossing the tile edge keep one id
       if (q <= 0) continue;
       const prof = Math.pow(Math.sqrt(q), K.pw);
-      const fib = 1 + K.fib * (2 * (0.6 * vn(w * 9 + t * 0.8, seed * 91) + 0.4 * vn(w * 21 - t * 1.3, seed * 53)) - 1)
+      // yarn = plies twisted together: ridges running along each leg with a slight twist (matched by eye to Sampler)
+      const ply = Math.abs(Math.cos(Math.PI * (w * 1.5 + t * K.twist + seed * 2)));
+      const fib = 1 - K.plyD * (1 - Math.pow(ply, 0.6)) + K.fib * 0.5 * (2 * vn(w * 21 - t * 1.3, seed * 53) - 1)
         + K.fuzz * (2 * vn(w * 43 + t * 4.1, seed * 17) - 1) * (0.5 + 0.5 * vn(t * 3 + w, seed * 29)); // fine fuzzy fibres
       const ramp = 1 - K.ramp * Math.min(1, Math.max(0, (t + 1) / 2));
       const hv = prof * ramp * fib * (1 - K.topV * hs(rm, cm * 1.9, side + 5));
@@ -581,7 +583,20 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     aimg[i] = aimg[i + 1] = aimg[i + 2] = v;
     aimg[i + 3] = 255;
   }
-  return { colour: px, normal: nimg, ao: aimg, w, h, aw, ah };
+  // 8. knit: loose wool hairs for the fuzz layers (half size). Each value is
+  // a hair's length: the shells above the knit keep it while their height < length.
+  let fz: Uint8ClampedArray | undefined;
+  if (cellOf) {
+    fz = new Uint8ClampedArray(aw * ah * 4);
+    const R2 = rng(11);
+    for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+      const j = Math.min(h - 1, y * 2) * w + Math.min(w - 1, x * 2), i = (y * aw + x) * 4;
+      const r = R2(), len = R2();
+      const v = cellOf[j] >= 0 && r > 0.965 && Hb[j] > 0.5 ? (0.3 + 0.7 * len) * 255 : 0; // sparse hairs, only on stitch crowns
+      fz[i] = fz[i + 1] = fz[i + 2] = fz[i + 3] = v;
+    }
+  }
+  return { colour: px, normal: nimg, ao: aimg, fuzz: fz, w, h, aw, ah };
 }
 
 function toCanvas(data: Uint8ClampedArray, w: number, h: number) {
@@ -613,7 +628,7 @@ export async function embroideryMaker(canvas: HTMLCanvasElement, knit?: KnitTile
     out = buildEmbroidery(ctx.getImageData(0, 0, w, h).data, w, h, knit === true ? makeKnitTile() : knit);
   }
   ctx.putImageData(new ImageData(new Uint8ClampedArray(out.colour), w, h), 0, 0);
-  return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah) };
+  return { normal: toCanvas(out.normal, w, h), ao: toCanvas(out.ao, out.aw, out.ah), fuzz: out.fuzz ? toCanvas(out.fuzz, out.aw, out.ah) : undefined };
 }
 
 /** Loads a grey knit height tile (0..1) from an image URL. */
