@@ -21,7 +21,7 @@ import { drawStamp } from "@/lib/stamp-recipe";
 import { scanPaperOverlay } from "@/lib/paper-grain";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { stitchesRecipe } from "@/lib/fabric-recipes";
-import { embroideryMaker } from "@/lib/embroidery-maker";
+import { embroideryMaker } from "@/lib/embroidery-run";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
