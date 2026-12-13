@@ -15,9 +15,10 @@ import {
 import { knitAcross, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
-import { TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
+import { PAPER_SCANS, TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
+import { scanPaperOverlay } from "@/lib/paper-grain";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { stitchesRecipe } from "@/lib/fabric-recipes";
 import { embroideryMaker } from "@/lib/embroidery-maker";
@@ -146,6 +147,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
         : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" || finish === "knit" ? 4 : 3, art, smoothing });
+      let paperNormal: HTMLCanvasElement | null = null;
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
           loadImage("/textures/comic/fibre.png"),
@@ -153,6 +155,15 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         ]);
         if (cancelled) return;
         if (fibre && wear) comicRecipe(state.canvas, layout, art, fibre, wear);
+        // Kmixc old folded paper over paper and ink, lit like the paper PSD
+        const scan = await loadImage(PAPER_SCANS.comic);
+        if (cancelled) return;
+        if (scan) paperNormal = scanPaperOverlay(state.canvas, scan, { shadows: 0.6 });
+      } else if (finish === "stamp" && stampStyle === "engraved") {
+        // Kmixc soft crumpled paper (Riso keeps the CC0 scan below)
+        const scan = await loadImage(PAPER_SCANS.stamp);
+        if (cancelled) return;
+        if (scan) paperNormal = scanPaperOverlay(state.canvas, scan, { zoom: 1.6, tone: "#ece8de" });
       } else if (finish === "paper" || finish === "stamp") {
         const scan = await loadImage("/textures/paper_diff.jpg");
         if (cancelled) return;
@@ -225,6 +236,18 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         setShade(null);
         setHair(null);
         setRelief(null);
+      } else if (paperNormal) {
+        // Paper grain catches the cursor light
+        const normal = new THREE.CanvasTexture(paperNormal);
+        normal.anisotropy = 8;
+        setSurface((old) => {
+          old?.dispose();
+          return normal;
+        });
+        setShade(null);
+        setHair(null);
+        setRelief(null);
+        setCord(null);
       } else {
         setSurface(null);
         setShade(null);

@@ -52,6 +52,18 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
   },
 };
 
+/**
+ * Licensed paper scans (Kmixc Paper Textures Vol. 01): allowed on websites,
+ * but the files may not be shared, so they are not in this public repo.
+ * They are served from NEXT_PUBLIC_PAPER_SCANS_URL (free hosting outside
+ * GitHub); a local copy in public/textures/licensed (git-ignored) is the fallback.
+ */
+const PAPER_BASE = process.env.NEXT_PUBLIC_PAPER_SCANS_URL ?? "/textures/licensed";
+export const PAPER_SCANS = {
+  comic: `${PAPER_BASE}/kmixc-paper-7.jpg`,
+  stamp: `${PAPER_BASE}/kmixc-paper-20.jpg`,
+};
+
 const cache = new Map<string, Promise<HTMLImageElement | null>>();
 
 /** Loads an image once; resolves null when the file is missing. */
@@ -61,6 +73,8 @@ export function loadImage(src: string) {
     p = new Promise((resolve) => {
       const img = new Image();
       img.decoding = "async";
+      // Hosted outside the app (licensed scans): needed to read their pixels
+      if (/^https?:/.test(src)) img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = src;
