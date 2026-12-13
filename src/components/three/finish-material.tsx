@@ -193,6 +193,15 @@ function proceduralProps(
         normalScale: new THREE.Vector2(1.3, 1.3),
       };
     case "comic":
+      // Matte uncoated paper (Tejas, 13 Dec: "matte finish not glossy"): no
+      // specular glints, soft light only
+      return {
+        roughness: 1,
+        specularIntensity: 0,
+        envMapIntensity: 0.4,
+        normalMap: tiled(maps.grain, 4),
+        normalScale: new THREE.Vector2(0.25, 0.25),
+      };
     case "stamp":
       return {
         roughness: 0.95,

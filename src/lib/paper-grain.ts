@@ -220,7 +220,15 @@ export function paperOverlay(canvas: HTMLCanvasElement, kind: PaperKind, scale =
 export function scanPaperOverlay(
   canvas: HTMLCanvasElement,
   scan: HTMLImageElement,
-  opts: { shadows?: number; highlights?: number; normal?: number; zoom?: number; tone?: string } = {},
+  opts: {
+    shadows?: number;
+    highlights?: number;
+    normal?: number;
+    zoom?: number;
+    tone?: string;
+    /** Ribbed (laid) paper: fine parallel ribs `pitch` px apart, with sparse chain lines across them */
+    ribs?: { pitch: number; strength: number; chain?: number; vertical?: boolean };
+  } = {},
 ) {
   const { width: w, height: h } = canvas;
   const shadowsOp = opts.shadows ?? 0.5, highlightsOp = opts.highlights ?? 0.57;
@@ -252,10 +260,43 @@ export function scanPaperOverlay(
     highlights.data[i] = highlights.data[i + 1] = highlights.data[i + 2] = hv * 255;
     shadows.data[i + 3] = highlights.data[i + 3] = 255;
   }
+  // Ribbed paper: a height field of laid lines (soft, slightly wavy and uneven,
+  // like a real mould) plus chain lines, lit like the scan and added to the
+  // normal map so the ribs catch the light
+  let ribLayers: { highlights: ImageData; shadows: ImageData } | null = null;
+  if (opts.ribs) {
+    const { pitch, strength } = opts.ribs;
+    const chain = opts.ribs.chain ?? pitch * 22;
+    const R = rng(77);
+    const wob = noise(256, 32, R);
+    const rib = new Float32Array(w * h);
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        // Vertical ribs: swap axes so the laid lines run top to bottom
+        const x = opts.ribs.vertical ? py : px, y = opts.ribs.vertical ? px : py;
+        const n = wob[(y & 255) * 256 + (x & 255)];
+        const yy = y + Math.sin(x * 0.004 + y * 0.0007) * pitch * 0.35 + (n - 0.5) * pitch * 0.25;
+        const laid = 0.5 + 0.5 * Math.cos((yy / pitch) * Math.PI * 2);
+        const cx = (x + (n - 0.5) * 6) / chain;
+        const cd = Math.abs(cx - Math.round(cx)) * chain; // px from nearest chain line
+        const chainV = Math.exp(-(cd * cd) / (pitch * pitch * 0.8));
+        rib[py * w + px] = (laid * (0.75 + 0.5 * n) + chainV * 0.6) * 0.045 * strength;
+      }
+    }
+    for (let j = 0; j < lum.length; j++) lum[j] += rib[j];
+    ribLayers = relief(rib, w, h, { strength: 8 });
+  }
+
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const base = ctx.getImageData(0, 0, w, h);
   composite(base, [
+    ...(ribLayers
+      ? [
+          { src: ribLayers.shadows, mode: "multiply" as const, opacity: shadowsOp },
+          { src: ribLayers.highlights, mode: "screen" as const, opacity: highlightsOp },
+        ]
+      : []),
     ...(opts.tone ? [{ src: opts.tone, mode: "multiply" as const, opacity: 1 }] : []),
     { src: shadows, mode: "multiply", opacity: shadowsOp },
     { src: highlights, mode: "screen", opacity: highlightsOp },

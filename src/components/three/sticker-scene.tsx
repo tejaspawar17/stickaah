@@ -155,10 +155,10 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         ]);
         if (cancelled) return;
         if (fibre && wear) comicRecipe(state.canvas, layout, art, fibre, wear);
-        // Kmixc old folded paper over paper and ink, lit like the paper PSD
+        // Kmixc old folded paper over vertical ribbed (laid) paper, matte: softer Screen highlights
         const scan = await loadImage(PAPER_SCANS.comic);
         if (cancelled) return;
-        if (scan) paperNormal = scanPaperOverlay(state.canvas, scan, { shadows: 0.6 });
+        if (scan) paperNormal = scanPaperOverlay(state.canvas, scan, { shadows: 0.6, highlights: 0.35, ribs: { pitch: 7, strength: 2, vertical: true } });
       } else if (finish === "stamp" && stampStyle === "engraved") {
         // Kmixc soft crumpled paper (Riso keeps the CC0 scan below)
         const scan = await loadImage(PAPER_SCANS.stamp);
