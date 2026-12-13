@@ -55,10 +55,11 @@ export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
 /**
  * Licensed paper scans (Kmixc Paper Textures Vol. 01): allowed on websites,
  * but the files may not be shared, so they are not in this public repo.
- * They are served from NEXT_PUBLIC_PAPER_SCANS_URL (free hosting outside
- * GitHub); a local copy in public/textures/licensed (git-ignored) is the fallback.
+ * They are served from Tejas's Vercel Blob store "stickaah-paper-scans"
+ * (free Hobby tier, CORS open). NEXT_PUBLIC_PAPER_SCANS_URL overrides it,
+ * e.g. "/textures/licensed" for a local git-ignored copy.
  */
-const PAPER_BASE = process.env.NEXT_PUBLIC_PAPER_SCANS_URL ?? "/textures/licensed";
+const PAPER_BASE = process.env.NEXT_PUBLIC_PAPER_SCANS_URL ?? "https://ldyov6s2hghjlkzk.public.blob.vercel-storage.com";
 export const PAPER_SCANS = {
   comic: `${PAPER_BASE}/kmixc-paper-7.jpg`,
   stamp: `${PAPER_BASE}/kmixc-paper-20.jpg`,
