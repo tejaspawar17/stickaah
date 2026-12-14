@@ -22,12 +22,13 @@ export type Finish = (typeof ALL_FINISHES)[number];
 /**
  * The finishes shown in the app, in picker groups (Tejas, 10 Dec: the 7 core
  * finishes plus 8 materials; Comic print replaced Perforated in the picker the same day). Number keys 1–9 pick the first nine; the arrow
- * keys step through all of them.
+ * keys step through all of them. Tejas, 14 Dec: Foil, Foam, Flock, Stitches, Satin,
+ * Fleece and Mesh removed from the picker (their code is kept).
  */
 export const FINISH_GROUPS: { label: string; finishes: Finish[] }[] = [
-  { label: "Vinyl & foil", finishes: ["glossy", "holo", "crumpled", "foil", "foam"] },
-  { label: "Paper", finishes: ["paper", "stamp", "comic", "flock"] },
-  { label: "Fabric", finishes: ["fabric", "stitch", "satin", "fleece", "mesh", "knit"] },
+  { label: "Vinyl & foil", finishes: ["glossy", "holo", "crumpled"] },
+  { label: "Paper", finishes: ["paper", "stamp", "comic"] },
+  { label: "Fabric", finishes: ["fabric", "knit"] },
 ];
 export const FINISHES: Finish[] = FINISH_GROUPS.flatMap((g) => g.finishes);
 

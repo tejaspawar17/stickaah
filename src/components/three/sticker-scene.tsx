@@ -182,11 +182,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       // colours plus a stitch normal map and shade map (no painted shading)
       let threadMaps: Awaited<ReturnType<typeof embroideryMaker>> | null = null;
       if (finish === "fabric" && art) {
-        threadMaps = await embroideryMaker(state.canvas);
+        threadMaps = await embroideryMaker(state.canvas, undefined, `fabric|${artSrc}|${borderMm}|${smoothing}`);
         if (cancelled) return;
       } else if (finish === "knit" && art) {
         // Knitted wool: Embroidery's border stitches + a repeating knit height tile
-        threadMaps = await embroideryMaker(state.canvas, true);
+        threadMaps = await embroideryMaker(state.canvas, true, `knit|${artSrc}|${borderMm}|${smoothing}`);
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
