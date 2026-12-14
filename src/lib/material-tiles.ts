@@ -81,6 +81,17 @@ export function dentNormal(size = 512) {
   return heightToNormal(octaves(size, [3, 6, 12], 11), size, 9);
 }
 
+/**
+ * Pebbled plastic grain from Tejas's Blender glossy: two noises multiplied,
+ * then squared, so it breaks into separate raised pebbles. `cells` per tile.
+ */
+export function pebbleNormal(size = 512, cells = 64) {
+  const a = tileNoise(size, cells, 71), b = tileNoise(size, cells, 83);
+  const h = new Float32Array(size * size);
+  for (let k = 0; k < h.length; k++) h[k] = -((a[k] * b[k]) ** 2);
+  return heightToNormal(h, size, 2.6);
+}
+
 /** Short upright fibres for flocked velvet: fine grain with a slight vertical brush. */
 export function fibreNormal(size = 256) {
   const n = octaves(size, [64, 128], 23);

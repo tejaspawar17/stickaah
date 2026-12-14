@@ -19,6 +19,7 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
+import { GLOSSY_FILMS, GLOSSY_FILM_LABEL, type GlossyFilm } from "@/lib/glossy-film";
 import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
@@ -190,6 +191,24 @@ function FinishTool({ compact }: { compact?: boolean }) {
 const OPTION_ITEM =
   "rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-footnote text-muted transition-colors outline-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground data-[state=checked]:shadow-[inset_0_0_0_1.5px_var(--chip-selected-ring)]";
 
+/** Glossy only: smooth vinyl or the pebbled plastic looks. */
+function GlossyControls() {
+  const film = useEditor((s) => s.glossyFilm);
+  const setFilm = useEditor((s) => s.setGlossyFilm);
+  return (
+    <div role="group" aria-label="Glossy surface" className="flex flex-col gap-1 border-t border-[var(--border-hairline)] pt-3">
+      <span className="px-1.5 text-caption text-subtle">Surface</span>
+      <RadioPrimitive.Root aria-label="Glossy surface" value={film} onValueChange={(v) => setFilm(v as GlossyFilm)} className="grid grid-cols-2 gap-1.5">
+        {GLOSSY_FILMS.map((f) => (
+          <RadioPrimitive.Item key={f} value={f} className={OPTION_ITEM}>
+            {GLOSSY_FILM_LABEL[f]}
+          </RadioPrimitive.Item>
+        ))}
+      </RadioPrimitive.Root>
+    </div>
+  );
+}
+
 /** Holo only: which holographic film, and where white ink goes under the print. */
 function HoloControls() {
   const film = useEditor((s) => s.holoFilm);
@@ -232,6 +251,7 @@ function AdjustTool() {
   return (
     <div className="flex flex-col gap-3 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
       {finish === "stamp" && <StampStyleControl />}
+      {finish === "glossy" && <GlossyControls />}
       {finish === "holo" && <HoloControls />}
       {finish === "knit" && <KnitControls />}
       <InflateControls />

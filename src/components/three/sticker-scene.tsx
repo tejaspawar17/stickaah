@@ -33,6 +33,7 @@ import {
   useFinishMaps,
   useScanMaps,
 } from "./finish-material";
+import { blackBorder, blenderGlossyProps, blenderHoloProps, isBlenderHolo } from "./blender-finishes";
 import { inflateField, inflateGeometry, type InflateField } from "@/lib/inflate";
 import { heightImageToNormal, imageData, surfaceRecipe, type BakedTile, type KnitCord, type SurfaceKind } from "@/lib/material-tiles";
 
@@ -111,6 +112,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const smoothing = useEditor((s) => s.smoothing);
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
+  const blackEdge = useEditor((s) => s.glossyFilm === "pebbled-black");
   const inflate = useEditor((s) => s.inflate);
   const knitSize = useEditor((s) => s.knitSize);
   React.useEffect(() => {
@@ -255,6 +257,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         setRelief(null);
         setCord(null);
       }
+      if (finish === "glossy" && blackEdge) blackBorder(state.canvas, holoWhiteMask(state.canvas, layout, art, "border"));
       // Holo: which parts get white ink under the print (no film there)
       if (finish === "holo") {
         const mask = new THREE.CanvasTexture(holoWhiteMask(state.canvas, layout, art, holoWhite));
@@ -279,16 +282,33 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, finish, state, artSrc, inflate, knitSize]);
+  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, blackEdge, finish, state, artSrc, inflate, knitSize]);
   return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord };
 }
 
+/** A new film needs a freshly compiled material, so it goes in the material's key. */
+function useFilmVariant(finish: Finish) {
+  const holoFilm = useEditor((s) => s.holoFilm);
+  const glossyFilm = useEditor((s) => s.glossyFilm);
+  return finish === "holo" ? (isBlenderHolo(holoFilm) ? holoFilm : "film") : finish === "glossy" ? glossyFilm : "";
+}
+
+/** True for the four looks rebuilt from Tejas's Blender files. */
+function useBlenderLook(finish: Finish) {
+  const v = useFilmVariant(finish);
+  return v === "chips" || v === "highlights" || v === "pebbled" || v === "pebbled-black";
+}
+
 /** Material settings for a finish, plus the art-aligned surface normal if it has one. */
-function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.Texture | null, shade: THREE.Texture | null = null) {
+function useFinishProps(finish: Finish, texture: THREE.Texture, aspect: number, surface: THREE.Texture | null, shade: THREE.Texture | null = null) {
+  const holoFilm = useEditor((s) => s.holoFilm);
+  const glossyFilm = useEditor((s) => s.glossyFilm);
   const maps = useFinishMaps();
   const scans = useScanMaps(finish);
   return React.useMemo(() => {
-    const p = finishProps(finish, maps, scans);
+    // Tejas's Blender holos replace the holo film entirely; his glossies sit on top of Glossy
+    const p = finish === "holo" && isBlenderHolo(holoFilm) ? blenderHoloProps(holoFilm, HOLO_UNIFORMS) : finishProps(finish, maps, scans);
+    if (finish === "glossy") Object.assign(p, blenderGlossyProps(glossyFilm, aspect));
     if (surface) {
       const k = SURFACE_NORMAL_SCALE[finish] ?? 1;
       p.normalMap = surface;
@@ -300,7 +320,7 @@ function useFinishProps(finish: Finish, texture: THREE.Texture, surface: THREE.T
     }
     if (ART_SHEEN.includes(finish)) p.sheenColorMap = texture;
     return p;
-  }, [finish, maps, scans, surface, shade, texture]);
+  }, [finish, maps, scans, surface, shade, texture, aspect, holoFilm, glossyFilm]);
 }
 
 /**
@@ -462,8 +482,30 @@ function ThreadLights() {
   return <directionalLight position={[1.35, 3.6, 3.2]} intensity={4.5} />;
 }
 
+/**
+ * Light for the Blender looks: an even, neutral studio like the HDRI in his
+ * files, plus one large soft box near the camera for the gliding highlight.
+ * The metallic print needs something bright to reflect or it goes dark.
+ */
+function SoftboxLights({ bright }: { bright: boolean }) {
+  return (
+    <>
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[2, 3, 5]} intensity={0.9} />
+      <Environment resolution={256}>
+        <color attach="background" args={[bright ? "#c9c9c6" : "#8a8d91"]} />
+        <Lightformer form="rect" intensity={1.5} position={[1.8, 1.6, 5]} scale={[2.4, 2.4, 1]} />
+        <Lightformer form="rect" intensity={1.6} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[10, 6, 1]} />
+        <Lightformer form="rect" intensity={1.2} position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[4, 6, 1]} />
+      </Environment>
+    </>
+  );
+}
+
 function Lights({ finish }: { finish: Finish }) {
+  const blender = useBlenderLook(finish);
   if (finish === "fabric" || finish === "knit") return <ThreadLights />;
+  if (blender) return <SoftboxLights key={finish} bright={finish === "glossy"} />;
   const mood = LIGHT_MOOD[finish] ?? "studio";
   const soft = mood === "soft";
   const foil = mood === "foil";
@@ -494,7 +536,8 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   const inflate = useEditor((s) => s.inflate);
   const puffiness = useEditor((s) => s.puffiness) / 100;
   const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
-  const props = useFinishProps(finish, texture, surface, shade);
+  const props = useFinishProps(finish, texture, aspect, surface, shade);
+  const variant = useFilmVariant(finish);
   const body = finishBody(finish);
   const viewport = useThree((st) => st.viewport);
   const w = Math.min(2.6, viewport.width * 0.82, viewport.height * 0.82 * aspect);
@@ -555,7 +598,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
           {!(i === 0 && domed) && <planeGeometry args={[w, h]} />}
           {i === 0 ? (
             <meshPhysicalMaterial
-              key={`${finish}-${surface ? "n" : ""}${shade ? "a" : ""}${relief ? "d" : ""}`}
+              key={`${finish}-${variant}-${surface ? "n" : ""}${shade ? "a" : ""}${relief ? "d" : ""}`}
               map={texture}
               alphaTest={0.5}
               side={THREE.FrontSide}
@@ -629,12 +672,13 @@ function decalRotation([x, y, z]: [number, number, number], spin: number) {
   return e;
 }
 
-function StickerDecals({ object, texture, props }: { object: BombObject; texture: THREE.Texture; props: Partial<THREE.MeshPhysicalMaterialParameters> }) {
+function StickerDecals({ object, texture, props, variant }: { object: BombObject; texture: THREE.Texture; props: Partial<THREE.MeshPhysicalMaterialParameters>; variant: string }) {
   return (
     <>
       {DECALS[object].map((d, i) => (
         <Decal key={`${object}-${i}`} position={d.p} rotation={decalRotation(d.p, d.spin)} scale={[d.s, d.s * 0.875, 1]}>
           <meshPhysicalMaterial
+            key={variant}
             map={texture}
             transparent
             alphaTest={0.5}
@@ -658,9 +702,10 @@ function FitToView({ children }: { children: React.ReactNode }) {
 
 function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const maps = useFinishMaps();
-  const { texture, surface, shade } = useStickerTexture(borderMm, finish);
-  const props = useFinishProps(finish, texture, surface, shade);
-  const decals = <StickerDecals object={object} texture={texture} props={props} />;
+  const { texture, aspect, surface, shade } = useStickerTexture(borderMm, finish);
+  const props = useFinishProps(finish, texture, aspect, surface, shade);
+  const variant = useFilmVariant(finish);
+  const decals = <StickerDecals object={object} texture={texture} props={props} variant={variant} />;
 
   switch (object) {
     case "soda-can":

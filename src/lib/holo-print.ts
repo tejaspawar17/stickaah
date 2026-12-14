@@ -9,11 +9,14 @@
  */
 import { drawSticker } from "./sticker-art";
 
-export const HOLO_FILMS = ["rainbow", "shattered"] as const;
+export const HOLO_FILMS = ["rainbow", "shattered", "chips", "highlights"] as const;
 export type HoloFilm = (typeof HOLO_FILMS)[number];
 export const HOLO_FILM_LABEL: Record<HoloFilm, string> = {
   rainbow: "Rainbow",
   shattered: "Shattered glass",
+  // Tejas's Blender holos (14 Dec), see blender-finishes.ts
+  chips: "Foil chips",
+  highlights: "Chips on highlights",
 };
 
 /** Where white ink goes under the print (white ink hides the film). */

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 import type { StampStyle } from "@/lib/stamp-recipe";
+import type { GlossyFilm } from "@/lib/glossy-film";
 import type { HoloFilm, HoloWhite } from "@/lib/holo-print";
 
 /**
@@ -50,6 +51,7 @@ type EditorState = {
   artName: string;
   showArtwork: boolean;
   stampStyle: StampStyle;
+  glossyFilm: GlossyFilm;
   holoFilm: HoloFilm;
   holoWhite: HoloWhite;
   /** Inflate: the sticker becomes a sewn cushion. Two plain sliders, 0..100. */
@@ -62,6 +64,7 @@ type EditorState = {
   setInflate: (on: boolean) => void;
   setPuffiness: (v: number) => void;
   setSeamWrinkles: (v: number) => void;
+  setGlossyFilm: (film: GlossyFilm) => void;
   setHoloFilm: (film: HoloFilm) => void;
   setHoloWhite: (white: HoloWhite) => void;
   setStampStyle: (style: StampStyle) => void;
@@ -86,6 +89,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   artName: "Sample: duck",
   showArtwork: false,
   stampStyle: "engraved",
+  glossyFilm: "smooth",
   holoFilm: "rainbow",
   holoWhite: "border",
   inflate: false,
@@ -96,6 +100,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   setInflate: (inflate) => set({ inflate }),
   setPuffiness: (puffiness) => set({ puffiness }),
   setSeamWrinkles: (seamWrinkles) => set({ seamWrinkles }),
+  setGlossyFilm: (glossyFilm) => set({ glossyFilm }),
   setHoloFilm: (holoFilm) => set({ holoFilm }),
   setHoloWhite: (holoWhite) => set({ holoWhite }),
   setStampStyle: (stampStyle) => set({ stampStyle }),
