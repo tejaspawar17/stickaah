@@ -278,3 +278,46 @@ export function comicRecipe(
   }
   ctx.putImageData(base, 0, 0);
 }
+
+/**
+ * Glossy print grain (Tejas's ref, 13 Dec): the ink is printed with a visible
+ * fine grain, and dark inks get stippled, speckled edges. This is the print's
+ * own colour, not light or shadow. The white border stays clean.
+ */
+export function glossyGrain(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const w = canvas.width, h = canvas.height;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data, n = w * h;
+  let s = 99991;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // darkness and its blurred spread (how far dark ink "sprays" past its edge)
+  const dark = new Float32Array(n);
+  for (let j = 0; j < n; j++) {
+    const L = (0.2126 * d[j * 4] + 0.7152 * d[j * 4 + 1] + 0.0722 * d[j * 4 + 2]) / 255;
+    dark[j] = d[j * 4 + 3] > 128 ? Math.max(0, Math.min(1, (0.45 - L) / 0.3)) : 0;
+  }
+  const r = Math.max(2, Math.round(w / 260));
+  const tmp = new Float32Array(n), spread = new Float32Array(n);
+  for (let y = 0; y < h; y++) { let acc = 0; for (let x = -r; x < w; x++) { if (x + r < w) acc += dark[y * w + x + r]; if (x - r - 1 >= 0) acc -= dark[y * w + x - r - 1]; if (x >= 0) tmp[y * w + x] = acc / (2 * r + 1); } }
+  for (let x = 0; x < w; x++) { let acc = 0; for (let y = -r; y < h; y++) { if (y + r < h) acc += tmp[(y + r) * w + x]; if (y - r - 1 >= 0) acc -= tmp[(y - r - 1) * w + x]; if (y >= 0) spread[y * w + x] = acc / (2 * r + 1); } }
+  for (let j = 0; j < n; j++) {
+    if (d[j * 4 + 3] < 128) continue;
+    const i = j * 4;
+    const L = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    const sat = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+    if (L > 0.93 && sat < 18) continue; // the white border / white ink stays clean
+    // stippled edge: near dark ink, pixels randomly become ink or stay clear
+    const e = spread[j];
+    if (e > 0.04 && e < 0.96) {
+      const k = rnd();
+      if (k < e * 0.9 && dark[j] < 0.5) { const t = 0.75 * e; d[i] *= 1 - t; d[i + 1] *= 1 - t; d[i + 2] *= 1 - t; }
+      else if (k > 0.55 + e * 0.5 && dark[j] > 0.5) { const t = 0.35; d[i] += (255 - d[i]) * t; d[i + 1] += (255 - d[i + 1]) * t; d[i + 2] += (255 - d[i + 2]) * t; }
+    }
+    // fine print grain everywhere on the ink
+    const g = (rnd() - 0.5) * 0.22; // shared grain + a little per-ink colour noise
+    for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, d[i + c] * (1 + g + (rnd() - 0.5) * 0.08) + (rnd() - 0.5) * 10));
+  }
+  ctx.putImageData(img, 0, 0);
+}

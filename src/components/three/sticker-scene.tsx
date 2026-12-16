@@ -16,7 +16,7 @@ import { knitAcross, useEditor, type BombObject, type Finish } from "@/lib/edito
 import { HqRenderer } from "./hq-renderer";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { PAPER_SCANS, TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
-import { comicRecipe, crumpledRecipe, paperRecipe } from "@/lib/finish-recipes";
+import { comicRecipe, crumpledRecipe, glossyGrain, paperRecipe } from "@/lib/finish-recipes";
 import { drawStamp } from "@/lib/stamp-recipe";
 import { scanPaperOverlay } from "@/lib/paper-grain";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
@@ -30,6 +30,7 @@ import {
   bakedProps,
   finishBody,
   finishProps,
+  texturedFilmProps,
   useFinishMaps,
   useScanMaps,
 } from "./finish-material";
@@ -113,6 +114,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
   const blackEdge = useEditor((s) => s.glossyFilm === "pebbled-black");
+  const filmGrain = useEditor((s) => s.glossyFilm === "textured");
   const inflate = useEditor((s) => s.inflate);
   const knitSize = useEditor((s) => s.knitSize);
   React.useEffect(() => {
@@ -257,6 +259,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
         setRelief(null);
         setCord(null);
       }
+      if (finish === "glossy" && filmGrain) glossyGrain(state.canvas);
       if (finish === "glossy" && blackEdge) blackBorder(state.canvas, holoWhiteMask(state.canvas, layout, art, "border"));
       // Holo: which parts get white ink under the print (no film there)
       if (finish === "holo") {
@@ -282,7 +285,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, blackEdge, finish, state, artSrc, inflate, knitSize]);
+  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, blackEdge, filmGrain, finish, state, artSrc, inflate, knitSize]);
   return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord };
 }
 
@@ -308,7 +311,7 @@ function useFinishProps(finish: Finish, texture: THREE.Texture, aspect: number, 
   return React.useMemo(() => {
     // Tejas's Blender holos replace the holo film entirely; his glossies sit on top of Glossy
     const p = finish === "holo" && isBlenderHolo(holoFilm) ? blenderHoloProps(holoFilm, HOLO_UNIFORMS) : finishProps(finish, maps, scans);
-    if (finish === "glossy") Object.assign(p, blenderGlossyProps(glossyFilm, aspect));
+    if (finish === "glossy") Object.assign(p, glossyFilm === "textured" ? texturedFilmProps(maps) : blenderGlossyProps(glossyFilm, aspect));
     if (surface) {
       const k = SURFACE_NORMAL_SCALE[finish] ?? 1;
       p.normalMap = surface;
@@ -502,9 +505,40 @@ function SoftboxLights({ bright }: { bright: boolean }) {
   );
 }
 
+/** Glossy "Textured film": dark studio, strip lights and soft windows for the glints. */
+function FilmLights() {
+  return (
+    <>
+      <ambientLight intensity={0.55} />
+      <directionalLight position={[2, 3, 5]} intensity={1.9} />
+      <Environment resolution={512}>
+        <color attach="background" args={["#0b0b0c"]} />
+        {/* two thin strip lights in front, the classic product-shot reflection */}
+        <Lightformer form="rect" intensity={6} position={[-1.2, 1.2, 5]} rotation-z={-0.5} scale={[10, 0.18, 1]} />
+        <Lightformer form="rect" intensity={3} position={[1.6, -0.6, 5]} rotation-z={-0.5} scale={[10, 0.08, 1]} />
+        {/* more strips around the front so a tilted sticker always catches one */}
+        <Lightformer form="rect" intensity={4} position={[3.5, 3, 3.5]} rotation-z={0.6} rotation-y={-0.6} scale={[10, 0.25, 1]} />
+        <Lightformer form="rect" intensity={3} position={[-3.5, -2.5, 3.5]} rotation-z={0.6} rotation-y={0.6} scale={[10, 0.2, 1]} />
+        <Lightformer form="rect" intensity={3.5} position={[0, 4, 3]} rotation-x={0.9} scale={[10, 0.2, 1]} />
+        {/* a broad soft window up-left: the hammered film breaks it into mottled glints */}
+        <Lightformer form="rect" intensity={40} position={[-1.1, 0.9, 6]} rotation-y={0.18} rotation-x={-0.15} scale={[1.6, 1.2, 1]} />
+        {/* a second window low-right: patches, not an even haze, so colours stay vivid */}
+        <Lightformer form="rect" intensity={28} position={[1.4, -1, 6]} rotation-y={-0.22} rotation-x={0.17} scale={[1.4, 1, 1]} />
+        {/* soft overhead box for the print, dim so it never washes the colour */}
+        <Lightformer form="rect" intensity={0.7} position={[0, 5, 2]} rotation-x={Math.PI / 2} scale={[10, 6, 1]} />
+        {/* neutral side cards: a clean white edge glint at steep tilts */}
+        <Lightformer form="rect" intensity={1.4} position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[0.6, 6, 1]} />
+        <Lightformer form="rect" intensity={1.4} position={[5, 0, 2]} rotation-y={-Math.PI / 2} scale={[0.6, 6, 1]} />
+      </Environment>
+    </>
+  );
+}
+
 function Lights({ finish }: { finish: Finish }) {
   const blender = useBlenderLook(finish);
+  const film = useEditor((s) => s.glossyFilm);
   if (finish === "fabric" || finish === "knit") return <ThreadLights />;
+  if (finish === "glossy" && film === "textured") return <FilmLights />;
   if (blender) return <SoftboxLights key={finish} bright={finish === "glossy"} />;
   const mood = LIGHT_MOOD[finish] ?? "studio";
   const soft = mood === "soft";

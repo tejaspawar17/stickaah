@@ -142,7 +142,7 @@ const TILE = 64;
 let pebbles: THREE.Texture | null = null;
 
 export function blenderGlossyProps(film: GlossyFilm, aspect: number): Props {
-  if (film === "smooth") return {};
+  if (film === "smooth" || film === "textured") return {};
   pebbles ??= pebbleNormal(512, TILE);
   const map = pebbles.clone();
   const n = PEBBLES / TILE;

@@ -11,11 +11,13 @@ import {
   swirlMap,
   weaveNormal,
 } from "@/lib/procedural-maps";
-import { dentNormal, fibreNormal, fleeceNormal, poreNormal, satinNormal, strandMask } from "@/lib/material-tiles";
+import { filmNormal, peelNormal, dentNormal, fibreNormal, fleeceNormal, poreNormal, satinNormal, strandMask } from "@/lib/material-tiles";
 
 type Maps = ReturnType<typeof makeMaps>;
 function makeMaps() {
   return {
+    peel: peelNormal(),
+    film: filmNormal(),
     weave: weaveNormal(),
     crease: creaseNormal(),
     speckle: speckleNormal(),
@@ -394,4 +396,25 @@ function holoShader(shader: THREE.WebGLProgramParametersWithUniforms) {
     )
     .replace("#include <normal_fragment_maps>", HOLO_GLSL)
     .replace("#include <opaque_fragment>", HOLO_FILM_GLSL);
+}
+
+/**
+ * Glossy "Textured film" (Tejas's ref, 13 Dec): textured gloss vinyl. A satin
+ * print under a clear film whose surface is hammered "orange peel" with slow
+ * waves, so the studio light breaks into soft glint patches. Real light only.
+ */
+export function texturedFilmProps(maps: Maps): Partial<THREE.MeshPhysicalMaterialParameters> {
+  return {
+    roughness: 0.5,
+    metalness: 0,
+    specularIntensity: 0.3,
+    normalMap: tiled(maps.peel, 5),
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    clearcoat: 1,
+    clearcoatRoughness: 0.32,
+    clearcoatNormalMap: maps.film,
+    clearcoatNormalScale: new THREE.Vector2(1, 1),
+    ior: 1.5,
+    envMapIntensity: 1.2,
+  };
 }

@@ -76,6 +76,31 @@ function dataTexture(data: Uint8Array, size: number) {
   return tex;
 }
 
+/**
+ * Textured "orange peel" vinyl (Tejas's glossy ref, 13 Dec): small rounded
+ * hammered bumps with creases between them, so a broad light breaks up into
+ * mottled glints across the film.
+ */
+export function peelNormal(size = 512) {
+  const a = octaves(size, [22, 44], 53), b = octaves(size, [11], 61);
+  const h = new Float32Array(size * size);
+  for (let k = 0; k < h.length; k++) h[k] = -Math.abs(a[k]) * 1.0 + b[k] * 0.25; // ridged: rounded cells, sharp seams
+  return heightToNormal(h, size, 7);
+}
+
+/**
+ * The top film of a textured gloss vinyl: the same hammered peel, plus slow
+ * waves a few across the sticker. Real film is never perfectly flat; the waves
+ * tilt patches of it towards or away from a light, so reflections break into
+ * separate glint patches instead of one even sheen. Used once (not tiled).
+ */
+export function filmNormal(size = 1024) {
+  const a = octaves(size, [26, 52], 53), b = octaves(size, [13], 61), w = octaves(size, [3, 6], 71);
+  const h = new Float32Array(size * size);
+  for (let k = 0; k < h.length; k++) h[k] = -a[k] * 0.7 + b[k] * 0.15 + w[k] * 6;
+  return heightToNormal(h, size, 7);
+}
+
 /** Large soft dents, like foil pressed onto a sticker by hand. */
 export function dentNormal(size = 512) {
   return heightToNormal(octaves(size, [3, 6, 12], 11), size, 9);
