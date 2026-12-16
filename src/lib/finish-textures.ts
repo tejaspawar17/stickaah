@@ -14,35 +14,55 @@ export type TextureSet = {
   /** Physical maps for the 3D material. */
   normal?: { src: string; tile: number; scale: number };
   roughness?: { src: string; tile: number };
+  /** Ambient occlusion baked in Blender: darkens pores, creases and fibre roots. */
+  ao?: { src: string; tile: number; intensity: number };
 };
 
 export const TEXTURE_SETS: Partial<Record<Finish, TextureSet>> = {
-  fabric: {
-    overlay: { src: "/textures/fabric_diff.jpg", blend: "overlay", opacity: 1, tile: 1.5 },
-    displace: { src: "/textures/fabric_disp.jpg", strength: 4, tile: 1.5 },
-    normal: { src: "/textures/fabric_nor.jpg", tile: 1.5, scale: 2 },
+  // fabric (Embroidery): no scans, its maps come from the stitch maker (embroidery-maker.ts)
+  stitch: {
+    normal: { src: "/textures/fabric/twill_nor.jpg", tile: 10, scale: 0.5 },
     roughness: { src: "/textures/fabric_rough.jpg", tile: 1.5 },
   },
   paper: {
-    overlay: { src: "/textures/paper_diff.jpg", blend: "multiply", opacity: 0.7, tile: 1 },
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.6 },
   },
   stamp: {
-    overlay: { src: "/textures/paper_diff.jpg", blend: "multiply", opacity: 0.45, tile: 1 },
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.5 },
   },
   crumpled: {
-    overlay: { src: "/textures/crumpled_diff.jpg", blend: "soft-light", opacity: 0.8, tile: 1 },
-    displace: { src: "/textures/crumpled_disp.jpg", strength: 7, tile: 1 },
-    normal: { src: "/textures/crumpled_nor.jpg", tile: 1, scale: 1.4 },
+    // TextureCan Paper 0004 (CC0): soft facets and a few sharp creases
+    displace: { src: "/textures/paper/vinyl_height.jpg", strength: 6, tile: 1 },
+    normal: { src: "/textures/paper/vinyl_nor.jpg", tile: 1, scale: 0.6 },
     roughness: { src: "/textures/crumpled_rough.jpg", tile: 1 },
-  },
-  holo: {
-    normal: { src: "/textures/foil_nor.jpg", tile: 1, scale: 0.35 },
   },
   matte: {
     normal: { src: "/textures/paper_nor.jpg", tile: 1, scale: 0.2 },
   },
+  // Baked in Blender (Cycles) on Tejas's PC, 10 Dec: public/textures/bakes
+  foam: {
+    normal: { src: "/textures/bakes/foam_normal.jpg", tile: 2.5, scale: 1 },
+    ao: { src: "/textures/bakes/foam_shade.jpg", tile: 2.5, intensity: 1 },
+  },
+  foil: {
+    normal: { src: "/textures/bakes/foil_normal.jpg", tile: 1.3, scale: 0.35 },
+  },
+  satin: {
+    normal: { src: "/textures/fabric/satin_nor.jpg", tile: 5, scale: 0.8 },
+  },
+};
+
+/**
+ * Licensed paper scans (Kmixc Paper Textures Vol. 01): allowed on websites,
+ * but the files may not be shared, so they are not in this public repo.
+ * They are served from Tejas's Vercel Blob store "stickaah-paper-scans"
+ * (free Hobby tier, CORS open). NEXT_PUBLIC_PAPER_SCANS_URL overrides it,
+ * e.g. "/textures/licensed" for a local git-ignored copy.
+ */
+const PAPER_BASE = process.env.NEXT_PUBLIC_PAPER_SCANS_URL ?? "https://ldyov6s2hghjlkzk.public.blob.vercel-storage.com";
+export const PAPER_SCANS = {
+  comic: `${PAPER_BASE}/kmixc-paper-7.jpg`,
+  stamp: `${PAPER_BASE}/kmixc-paper-20.jpg`,
 };
 
 const cache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -54,6 +74,8 @@ export function loadImage(src: string) {
     p = new Promise((resolve) => {
       const img = new Image();
       img.decoding = "async";
+      // Hosted outside the app (licensed scans): needed to read their pixels
+      if (/^https?:/.test(src)) img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = src;

@@ -25,6 +25,7 @@ import {
   Young_Serif,
 } from "next/font/google";
 import "./globals.css";
+import { IconProvider } from "@/components/design/icon-provider";
 import { TokenSync } from "@/components/design/token-sync";
 
 const geistSans = Geist({
@@ -52,7 +53,7 @@ const spaceGroteskAlt = Space_Grotesk({ variable: "--font-space-grotesk", subset
 const archivoBlackAlt = Archivo_Black({ variable: "--font-archivo-black", subsets: ["latin"], weight: "400", preload: false });
 const bagelFatOneAlt = Bagel_Fat_One({ variable: "--font-bagel", subsets: ["latin"], weight: "400", preload: false });
 const climateCrisisAlt = Climate_Crisis({ variable: "--font-climate", subsets: ["latin"], preload: false });
-const bigShouldersAlt = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin"], preload: false });
+const bigShouldersAlt = Big_Shoulders({ variable: "--font-big-shoulders", subsets: ["latin"], preload: false, adjustFontFallback: false });
 const familjenGroteskAlt = Familjen_Grotesk({ variable: "--font-familjen", subsets: ["latin"], preload: false });
 const interAlt = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const interTightAlt = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], preload: false });
@@ -84,7 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full">
         <TokenSync />
-        {children}
+        <IconProvider>{children}</IconProvider>
       </body>
     </html>
   );

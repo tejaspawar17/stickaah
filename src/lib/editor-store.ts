@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
+import type { StampStyle } from "@/lib/stamp-recipe";
+import type { GlossyFilm } from "@/lib/glossy-film";
+import type { HoloFilm, HoloWhite } from "@/lib/holo-print";
 
 /**
  * Editor state for the three-moment flow:
@@ -8,23 +11,34 @@ import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
  * 3. save or share
  * Cut settings and the object view are secondary, one tap away.
  */
-export const FINISHES = [
-  "glossy",
-  "matte",
-  "holo",
-  "glitter",
-  "chrome",
-  "paper",
-  "crumpled",
-  "stamp",
-  "fabric",
+/** Every finish the renderer knows. Matte, chrome and glitter are parked for now. */
+export const ALL_FINISHES = [
+  "glossy", "holo", "crumpled", "paper", "stamp", "fabric", "stitch",
+  "foil", "flock", "perforated", "comic", "foam", "satin", "fleece", "mesh", "knit",
+  "matte", "chrome", "glitter",
 ] as const;
-export type Finish = (typeof FINISHES)[number];
+export type Finish = (typeof ALL_FINISHES)[number];
+
+/**
+ * The finishes shown in the app, in picker groups (Tejas, 10 Dec: the 7 core
+ * finishes plus 8 materials; Comic print replaced Perforated in the picker the same day). Number keys 1–9 pick the first nine; the arrow
+ * keys step through all of them. Tejas, 14 Dec: Foil, Foam, Flock, Stitches, Satin,
+ * Fleece and Mesh removed from the picker (their code is kept).
+ */
+export const FINISH_GROUPS: { label: string; finishes: Finish[] }[] = [
+  { label: "Vinyl & foil", finishes: ["glossy", "holo", "crumpled"] },
+  { label: "Paper", finishes: ["paper", "stamp", "comic"] },
+  { label: "Fabric", finishes: ["fabric", "knit"] },
+];
+export const FINISHES: Finish[] = FINISH_GROUPS.flatMap((g) => g.finishes);
 
 export const OBJECTS = ["soda-can", "lemon", "traffic-cone", "floppy-disk"] as const;
 export type BombObject = (typeof OBJECTS)[number];
 
 export type View = "sticker" | "object";
+
+/** Knit: stitches across the sticker for a Stitch size value (small = many). */
+export const knitAcross = (size: number) => Math.round(80 - size * 0.5);
 
 export const DEFAULTS = { finish: "glossy" as Finish, borderMm: 6, smoothing: 60 };
 
@@ -37,6 +51,24 @@ type EditorState = {
   artSrc: string;
   artName: string;
   showArtwork: boolean;
+  stampStyle: StampStyle;
+  glossyFilm: GlossyFilm;
+  holoFilm: HoloFilm;
+  holoWhite: HoloWhite;
+  /** Inflate: the sticker becomes a sewn cushion. Two plain sliders, 0..100. */
+  inflate: boolean;
+  puffiness: number;
+  seamWrinkles: number;
+  /** Knit stitch size, 0 (small) .. 100 (large) */
+  knitSize: number;
+  setKnitSize: (v: number) => void;
+  setInflate: (on: boolean) => void;
+  setPuffiness: (v: number) => void;
+  setSeamWrinkles: (v: number) => void;
+  setGlossyFilm: (film: GlossyFilm) => void;
+  setHoloFilm: (film: HoloFilm) => void;
+  setHoloWhite: (white: HoloWhite) => void;
+  setStampStyle: (style: StampStyle) => void;
   setView: (view: View) => void;
   setFinish: (finish: Finish) => void;
   setBorderMm: (mm: number) => void;
@@ -57,6 +89,22 @@ export const useEditor = create<EditorState>((set, get) => ({
   artSrc: SAMPLE_ART_SRC,
   artName: "Sample: duck",
   showArtwork: false,
+  stampStyle: "engraved",
+  glossyFilm: "smooth",
+  holoFilm: "rainbow",
+  holoWhite: "border",
+  inflate: false,
+  puffiness: 60,
+  seamWrinkles: 40,
+  knitSize: 40,
+  setKnitSize: (knitSize) => set({ knitSize }),
+  setInflate: (inflate) => set({ inflate }),
+  setPuffiness: (puffiness) => set({ puffiness }),
+  setSeamWrinkles: (seamWrinkles) => set({ seamWrinkles }),
+  setGlossyFilm: (glossyFilm) => set({ glossyFilm }),
+  setHoloFilm: (holoFilm) => set({ holoFilm }),
+  setHoloWhite: (holoWhite) => set({ holoWhite }),
+  setStampStyle: (stampStyle) => set({ stampStyle }),
   setView: (view) => set({ view }),
   setFinish: (finish) => set({ finish }),
   setBorderMm: (borderMm) => set({ borderMm }),

@@ -114,7 +114,7 @@ export function StyleGuideDemos() {
 
           <Demo title="Finish picker" note="Radio cards: arrow keys move, the choice gets the lime ring.">
             <RadioCards aria-label="Finish" value={finish} onValueChange={setFinish} className="flex-wrap">
-              {FINISHES.slice(0, 6).map((f) => (
+              {FINISHES.map((f) => (
                 <RadioCard key={f} value={f}>
                   <Swatch background={FINISH_SWATCH[f]} />
                   {FINISH_LABEL[f]}

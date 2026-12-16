@@ -13,7 +13,17 @@ export const FINISH_LABEL: Record<Finish, string> = {
   paper: "Vintage paper",
   crumpled: "Crumpled",
   stamp: "Stamp",
-  fabric: "Fabric patch",
+  fabric: "Embroidery",
+  stitch: "Stitches",
+  foil: "Foil",
+  flock: "Flock",
+  perforated: "Perforated",
+  comic: "Comic print",
+  foam: "Foam",
+  satin: "Satin",
+  fleece: "Fleece",
+  mesh: "Mesh",
+  knit: "Knit",
 };
 
 export const FINISH_SWATCH: Record<Finish, string> = {
@@ -30,6 +40,18 @@ export const FINISH_SWATCH: Record<Finish, string> = {
     "radial-gradient(circle at 50% 0, transparent 3px, #d4ff3a 3.5px) 0 0 / 8px 100%",
   fabric:
     "repeating-linear-gradient(45deg, #2f5bff 0 2px, #4b72ff 2px 4px)",
+  stitch:
+    "repeating-linear-gradient(90deg, #8a5cff 0 3px, #a98bff 3px 6px), #8a5cff",
+  foil: "linear-gradient(120deg, #b08a2e, #fff1b8 42%, #c79b34 58%, #f6dc8a)",
+  flock: "radial-gradient(circle at 35% 30%, #ff7ab0, #b0175a 75%)",
+  perforated:
+    "radial-gradient(circle, #1a1a1a 1.4px, transparent 1.8px) 0 0 / 6px 6px, #ffd23f",
+  comic: "radial-gradient(circle, #161616 1.3px, transparent 1.7px) 0 0 / 5px 5px, #f3f1ec",
+  foam: "radial-gradient(circle, rgb(0 0 0 / 0.18) 1px, transparent 1.6px) 0 0 / 5px 5px, #ff9a3d",
+  satin: "linear-gradient(115deg, #2bb5a8, #b9f3ea 40%, #2bb5a8 60%, #8ae6da)",
+  fleece: "radial-gradient(circle, #ffffff66 1px, transparent 2px) 0 0 / 4px 4px, #9a8cff",
+  mesh: "radial-gradient(circle, #0e0f0c 2px, transparent 2.6px) 0 0 / 8px 8px, #3d7bff",
+  knit: "repeating-linear-gradient(90deg, #e2553f 0 3px, #f07a63 3px 6px)",
 };
 
 export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> = {
@@ -38,3 +60,4 @@ export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> =
   "traffic-cone": { label: "Traffic cone", emoji: "🚧" },
   "floppy-disk": { label: "Floppy disk", emoji: "💾" },
 };
+

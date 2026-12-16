@@ -37,9 +37,9 @@ export const KNOBS: Knob[] = [
   { id: "shadow-strength", label: "Shadow", group: "Glass", min: 0, max: 2, step: 0.05, unit: "", value: 0.95 },
   { id: "radius-sm", label: "Small radius", group: "Shape", min: 0, max: 16, step: 1, unit: "px", value: 8 },
   { id: "radius-md", label: "Medium radius", group: "Shape", min: 0, max: 24, step: 1, unit: "px", value: 12 },
-  { id: "radius-lg", label: "Large radius", group: "Shape", min: 0, max: 36, step: 1, unit: "px", value: 20 },
-  { id: "radius-xl", label: "XL radius", group: "Shape", min: 0, max: 48, step: 1, unit: "px", value: 28 },
-  { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1 },
+  { id: "radius-lg", label: "Large radius", group: "Shape", min: 0, max: 36, step: 1, unit: "px", value: 16 },
+  { id: "radius-xl", label: "XL radius", group: "Shape", min: 0, max: 48, step: 1, unit: "px", value: 20 },
+  { id: "corner-smoothing", label: "Corner smoothing (1 = round, 2 = squircle)", group: "Shape", min: 1, max: 2, step: 0.05, unit: "", value: 1.5 },
 ];
 
 export type DisplayFont = {
@@ -134,7 +134,7 @@ export const useDesignTokens = create<TokenState>()(
         set((s) => ({ springs: { ...s.springs, [name]: { ...s.springs[name], ...patch } } })),
       reset: () => set({ knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }),
     }),
-    { name: "stickaah-design-tokens", version: 5, migrate: (old) => ({ ...(old as object), springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
+    { name: "stickaah-design-tokens", version: 6, migrate: (old) => ({ ...(old as object), knobs: knobDefaults, springs: SPRING_DEFAULTS, displayFont: DISPLAY_FONTS[0].id, uiFont: UI_FONTS[0].id, headingWeight: null }) as TokenState },
   ),
 );
 

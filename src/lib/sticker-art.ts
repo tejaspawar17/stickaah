@@ -2,6 +2,8 @@
  * The sample sticker, drawn with Canvas 2D so the same art feeds both the
  * flat Artwork window and the 3D texture.
  */
+import { dieCutOutline, outlinePath, type Pt } from "./die-cut";
+
 export const STICKER_W = 400;
 export const STICKER_H = 354;
 /** Sample art: Tejas's duck, cut out of its blue background. */
@@ -18,6 +20,9 @@ function cssVar(name: string, fallback: string) {
 }
 
 /** Pixels of white border in sticker units for a border width in mm. */
+/** Cut outline from the last die-cut sticker drawn (sticker units). */
+export let lastCutLoops: Pt[][] = [];
+
 export const borderUnits = (mm: number) => mm * 2.4;
 
 export function drawSticker(
@@ -27,7 +32,8 @@ export function drawSticker(
     scale = 4,
     stamp = false,
     art = null,
-  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null },
+    smoothing = 60,
+  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null; smoothing?: number },
 ) {
   const pad = 40;
   canvas.width = (STICKER_W + pad * 2) * scale;
@@ -74,8 +80,8 @@ export function drawSticker(
   }
 
   if (art) {
-    drawDieCut(ctx, art, paper, borderUnits(borderMm), scale);
-    return { pad, scale };
+    const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale, smoothing / 100);
+    return { pad, scale, artRect, border: borderUnits(borderMm), cut: artRect.loops };
   }
 
   // Die-cut white border
@@ -222,6 +228,7 @@ function drawDieCut(
   paper: string,
   border: number,
   scale: number,
+  smooth: number,
 ) {
   // Fit the art inside the sticker box, leaving room for the border
   const room = border + 2;
@@ -239,15 +246,47 @@ function drawDieCut(
   s.fillStyle = paper;
   s.fillRect(0, 0, sil.width, sil.height);
 
-  const rings = [1, 0.7, 0.4];
-  const steps = 48;
-  for (const f of rings) {
-    const r = border * f;
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      ctx.drawImage(sil, x + Math.cos(a) * r, y + Math.sin(a) * r, w, h);
-    }
-  }
+  // Smooth die-cut path (src/lib/die-cut.ts): even offset, arcs across
+  // notches, smoothed curve. Worked out at 2 cells per sticker unit.
+  // The grid margin must fit the grown shape (border + arc radius) or the
+  // arcs get clipped at the grid edge.
+  const CELLS = 2, M = Math.ceil(border * (1.2 + 1.6 * smooth)) + 8;
+  const gw = Math.ceil((STICKER_W + M * 2) * CELLS), gh = Math.ceil((STICKER_H + M * 2) * CELLS);
+  const g = document.createElement("canvas");
+  g.width = gw;
+  g.height = gh;
+  const gc = g.getContext("2d", { willReadFrequently: true })!;
+  gc.drawImage(art, (x + M) * CELLS, (y + M) * CELLS, w * CELLS, h * CELLS);
+  const gd = gc.getImageData(0, 0, gw, gh).data;
+  const alpha = new Uint8Array(gw * gh);
+  for (let i = 0; i < gw * gh; i++) alpha[i] = gd[i * 4 + 3];
+  const loops = dieCutOutline(alpha, gw, gh, { cell: 1 / CELLS, border, smooth });
+  // back to sticker units
+  for (const l of loops) for (const p of l) { p.x -= M; p.y -= M; }
+
+  // Lay the border down with a hard edge: the 3D sticker uses alpha
+  // testing, and soft edge pixels would pick up dark fringes.
+  const T = ctx.getTransform();
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const m = document.createElement("canvas");
+  m.width = cw;
+  m.height = ch;
+  const mc = m.getContext("2d", { willReadFrequently: true })!;
+  mc.setTransform(T);
+  mc.fillStyle = paper;
+  mc.fill(outlinePath(loops));
+  const img = mc.getImageData(0, 0, cw, ch);
+  const d = img.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 127 ? 255 : 0;
+  mc.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(m, 0, 0);
+  ctx.restore();
+  lastCutLoops = loops;
   ctx.drawImage(sil, x, y, w, h);
   ctx.drawImage(art, x, y, w, h);
+  return { x, y, w, h, loops };
 }
+
+export type StickerLayout = ReturnType<typeof drawSticker>;

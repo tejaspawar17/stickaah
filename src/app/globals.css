@@ -12,18 +12,33 @@
    * Level 1: primitives. Raw values, named by what they are.
    * Never used directly in components: go through level 2.
    * ========================================================== */
-  --gray-50: #f4f3ef;
-  --gray-300: #9a9994;
-  --gray-500: #64635f;
-  --gray-650: #3a3a40;
-  --gray-700: #2a2a2e;
-  --gray-800: #1c1c1f;
-  --gray-850: #141416;
-  --gray-900: #0b0b0c;
-  --gray-950: #08080a;
+  /* Grey scale: true neutrals, matched to Endless Tools (checked 9 Dec):
+     canvas #0a0a0a, panels #1e1e1e, hairlines #373737, text #efefef / #959595 */
+  --gray-50: #efefef;
+  --gray-300: #959595;
+  --gray-500: #5e5e5e;
+  --gray-650: #373737;
+  --gray-700: #2a2a2a;
+  --gray-800: #1e1e1e;
+  --gray-850: #161616;
+  --gray-900: #0f0f0f;
+  --gray-950: #0a0a0a;
+
+  /* Accent family: Carbon's 40 steps, tuned for a dark theme.
+     Lime stays the action colour; the others label and categorise. */
   --lime-400: #d4ff3a;
-  --red-500: #ff4b33;
-  --green-500: #3ddc84;
+  --orange-40: #ff832b;
+  --yellow-30: #f1c21b;
+  --magenta-40: #ff7eb6;
+  --purple-40: #be95ff;
+  --blue-40: #78a9ff;
+  --cyan-40: #33b1ff;
+  --teal-30: #3ddbd9;
+  --green-40: #42be65;
+  --red-50: #fa4d56;
+  --red-500: var(--red-50);
+  --green-500: var(--green-40);
+  --brand-orange: #ffb03f;
 
   /* Sticker inks: artwork and illustrations only, never controls */
   --ink-lemon: #ffd23f;
@@ -62,8 +77,8 @@
   /* Tweakable knobs (the style-guide tweak panel overrides these) */
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-pill: 999px;
   --glass-blur: 34px;
   --glass-tint: 0.79;
@@ -71,26 +86,31 @@
   --glass-highlight: 0.06;
   --shadow-strength: 0.95;
   /* Apple-style continuous corners: 1 = plain round, 2 = squircle */
-  --corner-smoothing: 1;
+  --corner-smoothing: 1.5;
 
   /* ============================================================
    * Level 2: semantic. What a value means. Components use these.
    * ========================================================== */
   --surface-canvas: var(--gray-950);
-  --surface-base: var(--gray-900);
+  --surface-base: var(--gray-950);
   --surface-panel: var(--gray-850);
   --surface-raised: var(--gray-800);
-  --surface-hover: #232327;
+  --surface-hover: #262626;
+  --surface-field: rgb(255 255 255 / 0.05);
+  --surface-field-hover: rgb(255 255 255 / 0.09);
+  --surface-selected: rgb(255 255 255 / 0.1);
+  --track: rgb(255 255 255 / 0.08);
 
   /* Glass: three thicknesses, all driven by the knobs above */
-  --glass-subtle-bg: rgb(28 28 31 / calc(var(--glass-tint) * 0.75));
-  --glass-regular-bg: rgb(22 22 25 / var(--glass-tint));
-  --glass-thick-bg: rgb(18 18 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
+  --glass-subtle-bg: rgb(30 30 30 / calc(var(--glass-tint) * 0.75));
+  --glass-regular-bg: rgb(22 22 22 / var(--glass-tint));
+  --glass-thick-bg: rgb(20 20 20 / calc(var(--glass-tint) + (1 - var(--glass-tint)) * 0.5));
   --glass-border-color: rgb(255 255 255 / var(--glass-border));
   --glass-highlight-color: rgb(255 255 255 / var(--glass-highlight));
 
   --border-hairline: rgb(255 255 255 / 0.08);
   --border-strong: var(--gray-650);
+  --border-subtle: var(--gray-700);
 
   --text-primary: var(--gray-50);
   --text-secondary: var(--gray-300);
@@ -99,19 +119,31 @@
   /* The single accent: primary action, current state, focus, success moments */
   --accent-active: var(--lime-400);
   --accent-on: var(--gray-900);
+
+  /* Supporting accents: tags, categories, canvas selection, illustrations.
+     Never for the primary action. */
+  --accent-orange: var(--orange-40);
+  --accent-yellow: var(--yellow-30);
+  --accent-magenta: var(--magenta-40);
+  --accent-purple: var(--purple-40);
+  --accent-blue: var(--blue-40);
+  --accent-cyan: var(--cyan-40);
+  --accent-teal: var(--teal-30);
+  --accent-green: var(--green-40);
+  --selection: var(--blue-40);
   --focus-ring: var(--lime-400);
 
   --status-danger: var(--red-500);
   --status-success: var(--green-500);
 
   /* Elevation: layered soft shadows, scaled by one knob */
-  --elevation-1: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
-    0 2px 6px rgb(0 0 0 / calc(0.2 * var(--shadow-strength)));
-  --elevation-2: 0 2px 4px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
-    0 8px 24px rgb(0 0 0 / calc(0.35 * var(--shadow-strength)));
-  --elevation-3: 0 4px 8px rgb(0 0 0 / calc(0.25 * var(--shadow-strength))),
-    0 16px 48px rgb(0 0 0 / calc(0.45 * var(--shadow-strength))),
-    0 32px 80px rgb(0 0 0 / calc(0.3 * var(--shadow-strength)));
+  --elevation-1: 0 1px 2px rgb(0 0 0 / calc(0.35 * var(--shadow-strength))),
+    0 2px 8px rgb(0 0 0 / calc(0.25 * var(--shadow-strength)));
+  --elevation-2: 0 1px 2px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
+    0 8px 24px rgb(0 0 0 / calc(0.45 * var(--shadow-strength)));
+  --elevation-3: 0 2px 4px rgb(0 0 0 / calc(0.3 * var(--shadow-strength))),
+    0 12px 32px rgb(0 0 0 / calc(0.5 * var(--shadow-strength))),
+    0 24px 64px rgb(0 0 0 / calc(0.35 * var(--shadow-strength)));
 
   /* ============================================================
    * Level 3: component. One part's choices.
@@ -119,6 +151,20 @@
   --toolbar-height: 52px;
   --dock-height: 60px;
   --window-radius: var(--radius-lg);
+  /* Concentric corners: a container's radius = its children's radius + its padding */
+  --radius-bar: calc(var(--radius-md) + 4px);
+
+  /* Layout spacing (8 pt grid), one scale for every breakpoint:
+     --edge   screen edge to any floating bar or window
+     --gap    between neighbouring windows and bars
+     --bar-h  height of a toolbar (4px padding + 36px items + 2px border)
+     --dock-h height of the bottom dock */
+  --edge: 12px;
+  --gap: 8px;
+  --bar-h: 46px;
+  --dock-h: 54px;
+  --window-pad: 12px;
+  --radius-strip: calc(var(--radius-md) + 6px);
   --window-padding: var(--space-3);
   --chip-selected-ring: var(--accent-active);
   --slider-track-height: 6px;
@@ -185,6 +231,18 @@
   --color-sticker-lime: var(--sticker-lime);
   --color-sticker-paper: var(--sticker-paper);
   --color-danger: var(--danger);
+  --color-surface-field: var(--surface-field);
+  --color-surface-field-hover: var(--surface-field-hover);
+  --color-border-subtle: var(--border-subtle);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-yellow: var(--accent-yellow);
+  --color-accent-magenta: var(--accent-magenta);
+  --color-accent-purple: var(--accent-purple);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-green: var(--accent-green);
+  --color-selection: var(--selection);
   --color-success: var(--success);
 
   --radius-sm: var(--radius-sm);
@@ -242,6 +300,20 @@
 
 html {
   color-scheme: dark;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --edge: 16px;
+    --gap: 12px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --edge: 20px;
+    --gap: 12px;
+    --window-pad: 14px;
+  }
 }
 
 body {
