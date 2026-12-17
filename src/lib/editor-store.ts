@@ -32,7 +32,8 @@ export const FINISH_GROUPS: { label: string; finishes: Finish[] }[] = [
 ];
 export const FINISHES: Finish[] = FINISH_GROUPS.flatMap((g) => g.finishes);
 
-export const OBJECTS = ["soda-can", "lemon", "traffic-cone", "floppy-disk"] as const;
+/** Sticker-bomb models: Tejas's Blender "Step-up" scenes, exported to public/models (scripts/blender). */
+export const OBJECTS = ["cone", "lime", "drain-cleaner", "stone", "barrier", "jerrycan"] as const;
 export type BombObject = (typeof OBJECTS)[number];
 
 export type View = "sticker" | "object";
@@ -85,7 +86,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   finish: DEFAULTS.finish,
   borderMm: DEFAULTS.borderMm,
   smoothing: DEFAULTS.smoothing,
-  object: "soda-can",
+  object: "cone",
   artSrc: SAMPLE_ART_SRC,
   artName: "Sample: duck",
   showArtwork: false,

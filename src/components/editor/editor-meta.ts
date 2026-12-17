@@ -55,9 +55,11 @@ export const FINISH_SWATCH: Record<Finish, string> = {
 };
 
 export const OBJECT_META: Record<BombObject, { label: string; emoji: string }> = {
-  "soda-can": { label: "Soda can", emoji: "🥫" },
-  lemon: { label: "Lemon", emoji: "🍋" },
-  "traffic-cone": { label: "Traffic cone", emoji: "🚧" },
-  "floppy-disk": { label: "Floppy disk", emoji: "💾" },
+  cone: { label: "Traffic cone", emoji: "🚧" },
+  lime: { label: "Lime", emoji: "🍋" },
+  "drain-cleaner": { label: "Drain cleaner", emoji: "🧴" },
+  stone: { label: "Stone", emoji: "🪨" },
+  barrier: { label: "Concrete barrier", emoji: "🧱" },
+  jerrycan: { label: "Jerrycan", emoji: "🛢️" },
 };
 
