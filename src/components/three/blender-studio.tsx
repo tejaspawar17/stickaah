@@ -48,11 +48,14 @@ type StudioInfo = {
 const AREA_K = 0.6; // area light: radiance = P / (pi * A)
 const POINT_K = 1.5; // point light: intensity = P / (4 pi)
 const BOUNCE = 0.7; // one bounce from the backdrop, as reflections + fill
-/** One turn, then a short rest, forever. */
-const TURN_S = 4.5;
-const REST_S = 1.2;
-const easeInOut = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+/**
+ * The spin from Tejas's Step-up-cone-rotation.blend: 360° from frame 1 to 60
+ * at 24 fps with Blender's default auto-clamped keys (= smoothstep), looping.
+ * Frame 60 and frame 1 are the same pose, so it holds for one frame.
+ */
+const TURN_S = 59 / 24;
+const REST_S = 1 / 24;
+const easeInOut = (t: number) => t * t * (3 - 2 * t);
 
 /** Small fixes for Blender nodes glTF can't carry. */
 const FIXES: Partial<
