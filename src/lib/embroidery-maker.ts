@@ -250,7 +250,7 @@ export function makeKnitTile(): KnitTile {
   return { h: b, tw: N, th: N, cols: COLS, rows: ROWS, id, heather };
 }
 
-export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile): EmbroideryData {
+export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, knit?: KnitTile, onProgress?: (done: number) => void): EmbroideryData {
   const orig = knit ? px.slice() : null;
   const n = w * h;
   const mask = new Uint8Array(n);
@@ -261,6 +261,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   // stitches a touch bigger keep the same read on screen
   const s = Math.max(0.45, ((x1 - x0) / REF_PATCH) * 1.25);
 
+  onProgress?.(0.01);
   // 1. thread colours
   const cent = palette(px, mask);
   let K = cent.length;
@@ -274,6 +275,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     }
     lab[j] = bi;
   }
+  onProgress?.(0.03);
   // 1a. thin tentacles of a colour (narrower than a stitch outline) can't be
   // sewn: open each colour by ~0.45 outline widths and let the neighbours fill in
   {
@@ -304,11 +306,13 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     }
     for (let j = 0; j < n; j++) if (lab[j] >= 0 && keep[j] >= 0) lab[j] = keep[j];
   }
+  onProgress?.(0.18);
   // 1b. like a digitiser: slivers and crumbs too small to sew merge into
   // the colour around them (removes the "contour lines" of soft shading)
   {
     const WcS = P.Wc * s;
     for (let pass = 0; pass < 2; pass++) {
+      onProgress?.(0.18 + 0.08 * pass);
       const D = new Float32Array(n);
       for (let i = 0; i < K; i++) {
         const m = new Uint8Array(n);
@@ -347,6 +351,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
       }
     }
   }
+  onProgress?.(0.34);
   // 2. round the corners a little: soft vote between neighbouring colours
   {
     const best = new Float32Array(n).fill(-1);
@@ -359,6 +364,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     }
     lab = out;
   }
+  onProgress?.(0.46);
   // 3. slightly fuzzy edges: nudge where each pixel reads its colour from
   {
     const a = field(w, h, 2.5 * s, 11), b = field(w, h, 12 * s, 12), c = field(w, h, 2.5 * s, 13), d = field(w, h, 12 * s, 14);
@@ -402,6 +408,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     if (inner) { cent.push(cent[bg]); K++; }
   }
 
+  onProgress?.(0.48);
   // 4. height field
   const H = new Float32Array(n);
   // knit: which stitch each pixel belongs to (one yarn colour per stitch)
@@ -411,6 +418,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   const R = rng(7);
   const Wc = P.Wc * s, Pc = P.Pc * s;
   for (let i = 0; i < K; i++) {
+    onProgress?.(0.48 + 0.32 * (i / K));
     const r = new Uint8Array(n);
     let cnt = 0;
     for (let j = 0; j < n; j++) if (lab[j] === i) { r[j] = 1; cnt++; }
@@ -527,6 +535,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   for (let j = 0; j < n; j++) if (lab[j] >= 0) H[j] += PK[j] * P.puck;
   const Hb = blur(H, w, h, P.blur * s);
 
+  onProgress?.(0.8);
   // 5. flat thread colours (art colour, ~10% darker for light threads).
   // Knit: every stitch is one yarn colour, the average of the art under it.
   const yarn = new Map<number, number[]>();
@@ -550,6 +559,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     px[j * 4] = c[0] * f; px[j * 4 + 1] = c[1] * f; px[j * 4 + 2] = c[2] * f; px[j * 4 + 3] = 255;
   }
 
+  onProgress?.(0.81);
   // 6. normal map (canvas layout: the texture flips it, so green uses +dh/dy)
   const nimg = new Uint8ClampedArray(n * 4);
   const k = P.normal * s;
@@ -563,6 +573,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     nimg[i + 3] = 255;
   }
 
+  onProgress?.(0.83);
   // 7. shade map: how much of the sky each point sees past the raised stitches (half size)
   const aw = Math.ceil(w / 2), ah = Math.ceil(h / 2);
   const Hs = new Float32Array(aw * ah);
@@ -571,6 +582,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
   const aimg = new Uint8ClampedArray(aw * ah * 4);
   const dirs = 12, radii = [1, 2, 4, 7, 11, 16, 24];
   for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    if (x === 0 && y % 32 === 0) onProgress?.(0.83 + 0.14 * (y / ah));
     const j = y * aw + x, h0 = Hs[j];
     let occ = 0;
     for (let d = 0; d < dirs; d++) {
@@ -589,6 +601,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
     aimg[i] = aimg[i + 1] = aimg[i + 2] = v;
     aimg[i + 3] = 255;
   }
+  onProgress?.(0.97);
   // 8. knit: loose wool hairs for the fuzz layers (half size). Each value is
   // a hair's length: the shells above the knit keep it while their height < length.
   let fz: Uint8ClampedArray | undefined;
@@ -602,6 +615,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
       fz[i] = fz[i + 1] = fz[i + 2] = fz[i + 3] = v;
     }
   }
+  onProgress?.(0.98);
   // 9. knit: the height itself (half size) so the surface can really rise
   let hz: Uint8ClampedArray | undefined;
   if (cellOf) {
@@ -611,6 +625,7 @@ export function buildEmbroidery(px: Uint8ClampedArray, w: number, h: number, kni
       hz[i] = hz[i + 1] = hz[i + 2] = Math.min(1, Math.max(0, Hb[j])) * 255; hz[i + 3] = 255;
     }
   }
+  onProgress?.(1);
   return { colour: px, normal: nimg, ao: aimg, fuzz: fz, height: hz, w, h, aw, ah };
 }
 

@@ -6,6 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FINISHES, useEditor } from "@/lib/editor-store";
 import { useSpring } from "@/lib/design-tokens";
+import { buildVerb, useLoader } from "@/lib/build-status";
 import { FINISH_LABEL, OBJECT_META } from "@/components/editor/editor-meta";
 import { ArtworkView } from "./artwork-view";
 import { DropZone, useArtPicker } from "./add-art";
@@ -15,7 +16,7 @@ import { TopBar } from "./top-bar";
 
 const StickerScene = dynamic(() => import("@/components/three/sticker-scene"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-footnote text-subtle">Loading 3D…</div>,
+  loading: () => <div className="grid h-full place-items-center text-footnote text-subtle">Cutting your first sticker…</div>,
 });
 
 /** Keyboard: 1–7 finishes, ←/→ step through them, U/F/D/C/O/S toggle tool windows, V the view, A the artwork. */
@@ -53,6 +54,37 @@ function usePhone() {
     return () => mq.removeEventListener("change", update);
   }, []);
   return phone;
+}
+
+/** The caption under the sticker; while a finish builds it names the step and shows progress. */
+function Caption({ idle }: { idle: string }) {
+  const { level, progress, finish } = useLoader();
+  const busy = level !== "none";
+  const pct = Math.round(progress * 100);
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      className="flex min-w-0 flex-col gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 text-caption text-muted backdrop-blur data-[busy=true]:rounded-[var(--radius-md)] data-[busy=true]:px-3 data-[busy=true]:py-1.5"
+      data-busy={busy}
+    >
+      {busy ? (
+        <>
+          <span className="flex min-w-[200px] items-center justify-between gap-4 text-foreground">
+            <span>{buildVerb(finish)}…</span>
+            {level === "full" && <span className="text-[var(--chip-selected-ring)] tabular-nums">{pct}%</span>}
+          </span>
+          {level === "full" && (
+            <span aria-hidden className="block h-0.5 overflow-hidden rounded-full bg-white/10">
+              <span className="block h-full rounded-full bg-[var(--chip-selected-ring)]" style={{ width: `${pct}%` }} />
+            </span>
+          )}
+        </>
+      ) : (
+        idle
+      )}
+    </span>
+  );
 }
 
 function Toast({ message, onDone }: { message: string | null; onDone: () => void }) {
@@ -133,7 +165,7 @@ export function Studio() {
         </main>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-10 flex justify-center">
-          <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-caption text-muted backdrop-blur">{caption}</span>
+          <Caption idle={caption} />
         </div>
 
         {/* Optional flat artwork for desktop power users */}

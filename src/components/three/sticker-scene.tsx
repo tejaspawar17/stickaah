@@ -22,6 +22,8 @@ import { scanPaperOverlay } from "@/lib/paper-grain";
 import { HOLO_FILMS, holoWhiteMask } from "@/lib/holo-print";
 import { stitchesRecipe } from "@/lib/fabric-recipes";
 import { embroideryMaker } from "@/lib/embroidery-run";
+import { beginBuild, endBuild, markLong, reportProgress } from "@/lib/build-status";
+import { CutLineLoader, stickerOutline } from "./cut-line-loader";
 import {
   BAKED_FINISHES,
   SURFACE_FINISHES,
@@ -135,13 +137,25 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const [shade, setShade] = React.useState<THREE.Texture | null>(null);
   const [hair, setHair] = React.useState<THREE.Texture | null>(null);
   const [relief, setRelief] = React.useState<THREE.Texture | null>(null);
+  const [outline, setOutline] = React.useState<Float32Array | null>(null);
   React.useEffect(() => {
     let cancelled = false;
+    let build = 0;
     // The canvas and texture are long-lived GPU resources, redrawn in place.
     /* eslint-disable react-hooks/immutability */
     const set = TEXTURE_SETS[finish];
     const draw = async () => {
       if (cancelled) return;
+      // The loader: one build per redraw; a newer one takes over
+      const id = (build = beginBuild(finish));
+      try {
+        await drawFinish(id);
+      } finally {
+        endBuild(id);
+      }
+    };
+    const stitchHooks = (id: number) => ({ onStart: () => markLong(id), onProgress: (p: number) => reportProgress(id, p) });
+    const drawFinish = async (id: number) => {
       const [art, overlay, displace] = await Promise.all([
         loadImage(artSrc),
         set?.overlay ? loadImage(set.overlay.src) : null,
@@ -151,6 +165,8 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
         : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" || finish === "knit" ? 4 : 3, art, smoothing });
+      // The real die-cut outline, for the loader's cut line
+      if (art) setOutline(stickerOutline(state.canvas));
       let paperNormal: HTMLCanvasElement | null = null;
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
@@ -184,11 +200,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       // colours plus a stitch normal map and shade map (no painted shading)
       let threadMaps: Awaited<ReturnType<typeof embroideryMaker>> | null = null;
       if (finish === "fabric" && art) {
-        threadMaps = await embroideryMaker(state.canvas, undefined, `fabric|${artSrc}|${borderMm}|${smoothing}`);
+        threadMaps = await embroideryMaker(state.canvas, undefined, `fabric|${artSrc}|${borderMm}|${smoothing}`, stitchHooks(id));
         if (cancelled) return;
       } else if (finish === "knit" && art) {
         // Knitted wool: Embroidery's border stitches + a repeating knit height tile
-        threadMaps = await embroideryMaker(state.canvas, true, `knit|${artSrc}|${borderMm}|${smoothing}`);
+        threadMaps = await embroideryMaker(state.canvas, true, `knit|${artSrc}|${borderMm}|${smoothing}`, stitchHooks(id));
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
@@ -284,9 +300,10 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     document.fonts?.ready.then(draw);
     return () => {
       cancelled = true;
+      endBuild(build);
     };
   }, [borderMm, smoothing, stamp, stampStyle, holoWhite, blackEdge, filmGrain, finish, state, artSrc, inflate, knitSize]);
-  return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord };
+  return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord, outline };
 }
 
 /** A new film needs a freshly compiled material, so it goes in the material's key. */
@@ -566,7 +583,7 @@ function Lights({ finish }: { finish: Finish }) {
 /** A flat die-cut sticker with real edge thickness that tilts toward the pointer. */
 function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number }) {
   const group = React.useRef<THREE.Group>(null);
-  const { texture, aspect, surface, shade, hair, relief, puff, inflated, cord } = useStickerTexture(borderMm, finish);
+  const { texture, aspect, surface, shade, hair, relief, puff, inflated, cord, outline } = useStickerTexture(borderMm, finish);
   const inflate = useEditor((s) => s.inflate);
   const puffiness = useEditor((s) => s.puffiness) / 100;
   const seamWrinkles = useEditor((s) => s.seamWrinkles) / 100;
@@ -620,6 +637,7 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   const reliefProps = relief ? { displacementMap: relief, displacementScale: KNIT_RELIEF, displacementBias: -KNIT_RELIEF * 0.45 } : {};
   return (
     <group ref={group}>
+      <CutLineLoader outline={outline} w={w} h={h} texture={texture} />
       {cord && <RaisedCord cord={cord} w={w} h={h} />}
       {body.fuzz && (finish !== "knit" || hair) && <Fuzz w={w} h={h} texture={texture} fuzz={body.fuzz} geometry={domed} hair={finish === "knit" ? hair : null} relief={reliefProps} />}
       {cushion && (
