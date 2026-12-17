@@ -368,3 +368,8 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Loader bits that should show only after a short wait */
+@keyframes appear {
+  to { opacity: 1; }
+}

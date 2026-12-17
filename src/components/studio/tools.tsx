@@ -22,6 +22,7 @@ import { downloadBlob, useHq } from "@/lib/hq-render";
 import { GLOSSY_FILMS, GLOSSY_FILM_LABEL, type GlossyFilm } from "@/lib/glossy-film";
 import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
+import { SHOW_AFTER_MS, useBuild } from "@/lib/build-status";
 import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
@@ -125,13 +126,25 @@ function ArtTool({ onAddArt }: { onAddArt: () => void }) {
   );
 }
 
+/** A small lime ring on the tile of the finish that is building. */
+function TileSpinner({ finish }: { finish: Finish }) {
+  const show = useBuild((s) => s.active && s.finish === finish);
+  if (!show) return null;
+  // Appears only after a short wait, so quick changes never flicker
+  return (
+    <span aria-hidden className="pointer-events-none absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-[var(--surface-panel)] opacity-0" style={{ animation: `appear 200ms ease-out ${SHOW_AFTER_MS}ms forwards` }}>
+      <span className="size-3.5 animate-spin rounded-full border-2 motion-reduce:animate-none" style={{ borderColor: "rgb(212 255 58 / 0.25)", borderTopColor: "var(--accent-active)" }} />
+    </span>
+  );
+}
+
 function FinishTile({ finish }: { finish: Finish }) {
   const n = FINISHES.indexOf(finish) + 1;
   return (
     <RadioPrimitive.Item
       value={finish}
       title={n <= 9 ? `${FINISH_LABEL[finish]} (${n})` : FINISH_LABEL[finish]}
-      className="group/tile flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-md)] p-1.5 text-caption text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.95] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground"
+      className="group/tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-md)] p-1.5 text-caption text-muted transition-[background-color,color,transform] duration-300 ease-[var(--ease-standard)] outline-none select-none hover:bg-surface-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-[0.95] data-[state=checked]:bg-surface-field data-[state=checked]:text-foreground"
     >
       <span
         aria-hidden
@@ -139,6 +152,7 @@ function FinishTile({ finish }: { finish: Finish }) {
         style={{ background: FINISH_SWATCH[finish] }}
       />
       <span className="w-full truncate text-center">{FINISH_LABEL[finish]}</span>
+      <TileSpinner finish={finish} />
     </RadioPrimitive.Item>
   );
 }
