@@ -364,8 +364,9 @@ function CutTool() {
 }
 
 function ObjectTool() {
-  const { view, setView, object, setObject } = useEditor();
+  const { view, setView, object, setObject, stickerCount, setStickerCount, stickerSizeMix, setStickerSizeMix } = useEditor();
   return (
+    <div className="flex flex-col gap-3">
     <RadioPrimitive.Root
       aria-label="Stick it on"
       value={view === "object" ? object : ""}
@@ -386,6 +387,13 @@ function ObjectTool() {
         </RadioPrimitive.Item>
       ))}
     </RadioPrimitive.Root>
+      <Row label="Stickers" value={`${stickerCount}`}>
+        <Slider size="sm" aria-label="Number of stickers" min={4} max={12} step={1} value={[stickerCount]} onValueChange={([v]) => setStickerCount(v)} />
+      </Row>
+      <Row label="Size mix" value={`${stickerSizeMix}%`}>
+        <Slider size="sm" aria-label="Sticker size mix" min={0} max={100} step={5} value={[stickerSizeMix]} onValueChange={([v]) => setStickerSizeMix(v)} />
+      </Row>
+    </div>
   );
 }
 

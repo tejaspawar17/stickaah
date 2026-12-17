@@ -62,6 +62,11 @@ type EditorState = {
   seamWrinkles: number;
   /** Knit stitch size, 0 (small) .. 100 (large) */
   knitSize: number;
+  /** Object view: how many stickers (4..12) and how mixed their sizes are (0..100) */
+  stickerCount: number;
+  stickerSizeMix: number;
+  setStickerCount: (v: number) => void;
+  setStickerSizeMix: (v: number) => void;
   setKnitSize: (v: number) => void;
   setInflate: (on: boolean) => void;
   setPuffiness: (v: number) => void;
@@ -98,6 +103,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   puffiness: 60,
   seamWrinkles: 40,
   knitSize: 40,
+  stickerCount: 7,
+  stickerSizeMix: 50,
+  setStickerCount: (stickerCount) => set({ stickerCount }),
+  setStickerSizeMix: (stickerSizeMix) => set({ stickerSizeMix }),
   setKnitSize: (knitSize) => set({ knitSize }),
   setInflate: (inflate) => set({ inflate }),
   setPuffiness: (puffiness) => set({ puffiness }),

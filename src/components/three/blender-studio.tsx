@@ -17,8 +17,8 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
-import type { BombObject } from "@/lib/editor-store";
+import { useEditor, type BombObject } from "@/lib/editor-store";
+import { placeStickers } from "@/lib/sticker-placement";
 
 type Vec3 = [number, number, number];
 type StudioInfo = {
@@ -300,142 +300,6 @@ export type StickerLook = {
   variant: string;
 };
 
-type Spot = {
-  mesh: THREE.Mesh;
-  point: THREE.Vector3;
-  normal: THREE.Vector3;
-  spin: number;
-};
-
-/**
- * Finds good places for stickers: visible, fairly flat spots spread over the
- * front as the camera sees it, plus a couple on the back for the spin.
- */
-function findSpots(
-  meshes: THREE.Mesh[],
-  camera: THREE.Camera,
-  pivot: THREE.Vector3,
-  axis: THREE.Vector3,
-  size: number,
-  sticker: number,
-) {
-  const ray = new THREE.Raycaster();
-  const found: { s: Spot; back: boolean }[] = [];
-  let strict = true;
-  let from = new THREE.Vector3();
-  let right = new THREE.Vector3();
-  let up = new THREE.Vector3();
-  const isFlat = (hit: THREE.Intersection, n: THREE.Vector3) => {
-    const dirs = strict ? 8 : 4;
-    const reach = sticker * (strict ? 0.42 : 0.35);
-    for (let d = 0; d < dirs; d++) {
-      const a = (d / dirs) * Math.PI * 2;
-      const p2 = hit.point
-        .clone()
-        .addScaledVector(right, Math.cos(a) * reach)
-        .addScaledVector(up, Math.sin(a) * reach);
-      ray.set(from, p2.sub(from).normalize());
-      const h2 = ray.intersectObjects(meshes, false)[0];
-      if (!h2?.face || h2.object !== hit.object) return false;
-      const n2 = h2.face.normal
-        .clone()
-        .transformDirection(h2.object.matrixWorld);
-      if (
-        n2.dot(n) < (strict ? 0.75 : 0.45) ||
-        Math.abs(h2.point.clone().sub(hit.point).dot(n)) >
-          sticker * (strict ? 0.12 : 0.4)
-      )
-        return false;
-    }
-    return true;
-  };
-  const main = meshes.reduce((a, b) =>
-    (a.geometry.attributes.position?.count ?? 0) >=
-    (b.geometry.attributes.position?.count ?? 0)
-      ? a
-      : b,
-  );
-  const eye = camera.getWorldPosition(new THREE.Vector3());
-  const toEye = eye.clone().sub(pivot);
-  // Strict first (truly flat spots); if a model has too few, accept gentler curves
-  for (const pass of [true, false]) {
-    strict = pass;
-    if (!strict && found.length >= 4) break;
-    if (!strict) found.length = 0;
-    for (const back of [false, true]) {
-      // the back = the camera turned half way round the model's own axis
-      from = back
-        ? pivot.clone().add(toEye.clone().applyAxisAngle(axis, Math.PI))
-        : eye.clone();
-      const fwd = pivot.clone().sub(from).normalize();
-      right = new THREE.Vector3().crossVectors(fwd, axis).normalize();
-      up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-      const N = 9;
-      for (let i = 0; i < N; i++)
-        for (let j = 0; j < N; j++) {
-          const target = pivot
-            .clone()
-            .addScaledVector(right, (i / (N - 1) - 0.5) * size * 0.8)
-            .addScaledVector(up, (j / (N - 1) - 0.5) * size * 0.8);
-          ray.set(from, target.sub(from).normalize());
-          const hit = ray.intersectObjects(meshes, false)[0];
-          // stickers go on the main body, not on small parts like a cap or latch
-          if (!hit?.face || hit.object !== main) continue;
-          const n = hit.face.normal
-            .clone()
-            .transformDirection(hit.object.matrixWorld);
-          const facing = n.dot(ray.ray.direction.clone().negate());
-          if (facing < 0.55) continue; // only spots that face us: stickers stay readable
-          // ...and flat enough across the whole sticker, so it doesn't hang off an edge or bridge a ridge
-          const flat = isFlat(hit, n);
-          if (!flat) continue;
-          found.push({
-            s: {
-              mesh: hit.object as THREE.Mesh,
-              point: hit.point.clone(),
-              normal: n,
-              spin: 0,
-            },
-            back,
-          });
-        }
-    }
-  }
-  // Spread them out: 3 on the front, 2 on the back, each as far from the others as possible
-  const pick = (back: boolean, count: number, chosen: Spot[]) => {
-    const pool = found.filter((f) => f.back === back).map((f) => f.s);
-    if (!pool.length) return;
-    // start nearest the middle of that side
-    const mid = pool.reduce((a, b) =>
-      a.point.distanceTo(pivot) < b.point.distanceTo(pivot) ? a : b,
-    );
-    const local: Spot[] = [mid];
-    while (local.length < count) {
-      let best: Spot | null = null;
-      let bestD = -1;
-      for (const p of pool) {
-        const d = Math.min(
-          ...local.map((q) => q.point.distanceTo(p.point)),
-          ...chosen.map((q) => q.point.distanceTo(p.point)),
-        );
-        if (d > bestD) {
-          bestD = d;
-          best = p;
-        }
-      }
-      if (!best || bestD < size * 0.2) break;
-      local.push(best);
-    }
-    chosen.push(...local);
-  };
-  const spots: Spot[] = [];
-  pick(false, 3, spots);
-  pick(true, 2, spots);
-  const spins = [0.12, -0.32, 0.38, -0.18, 0.26];
-  spots.forEach((s, i) => (s.spin = spins[i % spins.length]));
-  return spots;
-}
-
 function BlenderModel({
   object,
   info,
@@ -451,6 +315,10 @@ function BlenderModel({
   const camera = useThree((s) => s.camera);
   const pivotRef = React.useRef<THREE.Group>(null);
   const [decals, setDecals] = React.useState<THREE.BufferGeometry[]>([]);
+  const [model, setModel] = React.useState<{
+    meshes: THREE.Mesh[];
+    pivot: THREE.Group;
+  } | null>(null);
 
   const axis = React.useMemo(
     () =>
@@ -515,35 +383,10 @@ function BlenderModel({
     scene.environment = env;
     scene.environmentIntensity = BOUNCE;
 
-    // Sticker spots, worked out at Blender's exact pose
-    camera.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    meshes.forEach((m) => box.expandByObject(m));
-    const big = box.getSize(new THREE.Vector3()).length();
-    const spots = findSpots(meshes, camera, pivotAt, axis, big, 0.17 * big);
-    const toPivot = pivot.matrixWorld.clone().invert();
-    const geos = spots.map((s, i) => {
-      const k = (i === 0 ? 0.22 : 0.17) * big;
-      const m = new THREE.Matrix4().lookAt(
-        s.point.clone().add(s.normal),
-        s.point,
-        axis,
-      );
-      const e = new THREE.Euler().setFromRotationMatrix(m);
-      e.z += s.spin;
-      const g = new DecalGeometry(
-        s.mesh,
-        s.point,
-        e,
-        new THREE.Vector3(k, k / sticker.aspect, k * 0.9),
-      );
-      g.applyMatrix4(toPivot);
-      return g;
-    });
-    setDecals(geos);
+    setModel({ meshes, pivot });
 
     return () => {
-      geos.forEach((g) => g.dispose());
+      setModel(null);
       scene.remove(backGroup);
       meshes.forEach((m) => {
         pivot.remove(m);
@@ -553,9 +396,35 @@ function BlenderModel({
       scene.environmentIntensity = prev.k;
       env.dispose();
     };
-    // sticker.aspect changes the decal shape; the texture itself updates in place
-  }, [gltf, object, scene, gl, camera, pivotAt, axis, sticker.aspect]);
+  }, [gltf, object, scene, gl, pivotAt]);
   /* eslint-enable react-hooks/immutability */
+
+  // Stickers: laid out at Blender's exact pose, again whenever the sliders or the art's shape change
+  const count = useEditor((st) => st.stickerCount);
+  const sizeMix = useEditor((st) => st.stickerSizeMix);
+  const aspect = sticker.aspect;
+  React.useEffect(() => {
+    if (!model) return;
+    let geos: THREE.BufferGeometry[] = [];
+    // Wait for a slider to rest first: laying the stickers takes a moment
+    const t = setTimeout(() => {
+      const { meshes, pivot } = model;
+      const q = pivot.quaternion.clone();
+      pivot.quaternion.identity();
+      pivot.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const laid = placeStickers(meshes, camera, pivotAt, axis, { count, sizeMix: sizeMix / 100, aspect });
+      const toPivot = pivot.matrixWorld.clone().invert();
+      geos = laid.map((d) => d.geometry.applyMatrix4(toPivot));
+      pivot.quaternion.copy(q);
+      setDecals(geos);
+    }, 200);
+    return () => {
+      clearTimeout(t);
+      geos.forEach((g) => g.dispose());
+    };
+    // the texture itself updates in place; only its shape (aspect) moves the stickers
+  }, [model, camera, pivotAt, axis, count, sizeMix, aspect]);
 
   const start = React.useRef<number | null>(null);
   useFrame(({ clock }) => {
@@ -577,7 +446,7 @@ function BlenderModel({
             transparent
             alphaTest={0.5}
             polygonOffset
-            polygonOffsetFactor={-10}
+            polygonOffsetFactor={-10 - i}
             {...sticker.props}
           />
         </mesh>
