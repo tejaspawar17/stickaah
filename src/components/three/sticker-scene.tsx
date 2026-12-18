@@ -9,7 +9,9 @@ import {
   Environment,
   Lightformer,
 } from "@react-three/drei";
-import { knitAcross, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { tiltAt, videoMotion } from "@/lib/video-export";
+import { VideoRecorder } from "./video-recorder";
+import { cutKey, knitAcross, useCut, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
 import { BlenderStudio } from "./blender-studio";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
@@ -108,7 +110,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
   const artSrc = useEditor((s) => s.artSrc);
   const stamp = finish === "stamp";
   const stampStyle = useEditor((s) => s.stampStyle);
-  const smoothing = useEditor((s) => s.smoothing);
+  const cut = useCut();
   const holoWhite = useEditor((s) => s.holoWhite);
   const holoFilm = useEditor((s) => s.holoFilm);
   const blackEdge = useEditor((s) => s.glossyFilm === "pebbled-black");
@@ -148,7 +150,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       if (cancelled) return;
       const layout = stamp
         ? drawStamp(state.canvas, { art, style: stampStyle, scale: 3 })
-        : drawSticker(state.canvas, { borderMm, scale: finish === "fabric" || finish === "knit" ? 4 : 3, art, smoothing });
+        : drawSticker(state.canvas, { ...cut, scale: finish === "fabric" || finish === "knit" ? 4 : 3, art });
       let paperNormal: HTMLCanvasElement | null = null;
       if (finish === "comic") {
         const [fibre, wear] = await Promise.all([
@@ -182,11 +184,11 @@ function useStickerTexture(borderMm: number, finish: Finish) {
       // colours plus a stitch normal map and shade map (no painted shading)
       let threadMaps: Awaited<ReturnType<typeof embroideryMaker>> | null = null;
       if (finish === "fabric" && art) {
-        threadMaps = await embroideryMaker(state.canvas, undefined, `fabric|${artSrc}|${borderMm}|${smoothing}`);
+        threadMaps = await embroideryMaker(state.canvas, undefined, `fabric|${artSrc}|${cutKey(cut)}`);
         if (cancelled) return;
       } else if (finish === "knit" && art) {
         // Knitted wool: Embroidery's border stitches + a repeating knit height tile
-        threadMaps = await embroideryMaker(state.canvas, true, `knit|${artSrc}|${borderMm}|${smoothing}`);
+        threadMaps = await embroideryMaker(state.canvas, true, `knit|${artSrc}|${cutKey(cut)}`);
         if (cancelled) return;
       }
       const displaceArgs = displace && set?.displace ? { ...set.displace, img: displace } : undefined;
@@ -283,7 +285,7 @@ function useStickerTexture(borderMm: number, finish: Finish) {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, stamp, stampStyle, holoWhite, blackEdge, filmGrain, finish, state, artSrc, inflate, knitSize]);
+  }, [cut, stamp, stampStyle, holoWhite, blackEdge, filmGrain, finish, state, artSrc, inflate, knitSize]);
   return { texture: state.tex, aspect, surface, shade, hair, relief, puff, inflated, cord };
 }
 
@@ -586,6 +588,14 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   useFrame(({ pointer, clock }, dt) => {
     const g = group.current;
     if (!g) return;
+    if (videoMotion.active) {
+      // Recording a video: a scripted, looping rock instead of the pointer
+      const t = tiltAt(videoMotion.phase);
+      pop.current = { x: 1, v: 0 };
+      g.scale.setScalar(1);
+      g.rotation.set(t.x, t.y, 0);
+      return;
+    }
     const sp = pop.current;
     const step = Math.min(dt, 1 / 30);
     sp.v += (-(sp.x - 1) * 260 - sp.v * 20) * step;
@@ -684,6 +694,7 @@ export default function StickerScene() {
         </>
       )}
       <HqRenderer />
+      <VideoRecorder kind={bomb ? "spin" : "tilt"} />
     </Canvas>
   );
 }

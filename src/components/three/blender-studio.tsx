@@ -15,6 +15,7 @@
 import * as React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { SPIN_TURNS, videoMotion } from "@/lib/video-export";
 import { useGLTF } from "@react-three/drei";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { useEditor, type BombObject } from "@/lib/editor-store";
@@ -198,6 +199,9 @@ function BlenderColour() {
       Math.round(size.height * dpr),
     );
   }, [pass, size, dpr]);
+  const buffer = React.useMemo(() => new THREE.Vector2(), []);
+  const videoTarget = React.useRef<THREE.WebGLRenderTarget | null>(null);
+  React.useEffect(() => () => videoTarget.current?.dispose(), []);
   React.useEffect(
     () => () => {
       pass.target.dispose();
@@ -206,10 +210,27 @@ function BlenderColour() {
     },
     [pass],
   );
+  // The pass is a long-lived three.js object, pointed at the right target each frame
+  /* eslint-disable react-hooks/immutability */
   useFrame(({ scene, camera }) => {
+    // A video export renders at its own size: it gets a target of its own,
+    // so the live one is left exactly as it was
+    gl.getDrawingBufferSize(buffer);
+    let target = pass.target;
+    if (videoMotion.active && (target.width !== buffer.x || target.height !== buffer.y)) {
+      if (!videoTarget.current || videoTarget.current.width !== buffer.x || videoTarget.current.height !== buffer.y) {
+        videoTarget.current?.dispose();
+        videoTarget.current = new THREE.WebGLRenderTarget(buffer.x, buffer.y, { type: THREE.HalfFloatType, samples: 4 });
+      }
+      target = videoTarget.current;
+    } else if (videoTarget.current) {
+      videoTarget.current.dispose();
+      videoTarget.current = null;
+    }
+    pass.material.uniforms.tScene.value = target.texture;
     const clear = gl.getClearAlpha();
     gl.setClearAlpha(0);
-    gl.setRenderTarget(pass.target);
+    gl.setRenderTarget(target);
     gl.clear();
     gl.render(scene, camera);
     gl.setRenderTarget(null);
@@ -217,6 +238,7 @@ function BlenderColour() {
     gl.render(pass.scene, pass.camera);
     gl.setClearAlpha(clear);
   }, 1);
+  /* eslint-enable react-hooks/immutability */
   return null;
 }
 
@@ -434,7 +456,10 @@ function BlenderModel({
     const pivot = pivotRef.current;
     if (!pivot) return;
     start.current ??= clock.elapsedTime;
-    const t = (clock.elapsedTime - start.current) % (TURN_S + REST_S);
+    // Recording a video: the same turns, timed by the clip instead of the clock
+    const t = videoMotion.active
+      ? ((videoMotion.phase * SPIN_TURNS) % 1) * (TURN_S + REST_S)
+      : (clock.elapsedTime - start.current) % (TURN_S + REST_S);
     const k = t < TURN_S ? easeInOut(t / TURN_S) : 1;
     pivot.quaternion.setFromAxisAngle(axis, k * Math.PI * 2);
   });

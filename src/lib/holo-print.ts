@@ -7,7 +7,7 @@
  * Two choices for users: a matte white border around holo art, or the film
  * over the whole sticker.
  */
-import { drawSticker } from "./sticker-art";
+import { drawSticker, type CutOptions } from "./sticker-art";
 
 export const HOLO_FILMS = ["rainbow", "shattered", "chips", "highlights"] as const;
 export type HoloFilm = (typeof HOLO_FILMS)[number];
@@ -77,14 +77,14 @@ function artAlpha(w: number, h: number, layout: { pad: number; scale: number; ar
  */
 export async function holoPrintFiles(
   artSrc: string,
-  opts: { mode: HoloWhite; borderMm: number; smoothing: number; scale?: number },
+  opts: { mode: HoloWhite; scale?: number } & CutOptions,
 ) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = artSrc;
   await img.decode();
   const sticker = document.createElement("canvas");
-  const layout = drawSticker(sticker, { borderMm: opts.borderMm, smoothing: opts.smoothing, art: img, scale: opts.scale ?? 6 });
+  const layout = drawSticker(sticker, { borderMm: opts.borderMm, smoothing: opts.smoothing, sizeMm: opts.sizeMm, shape: opts.shape, art: img, scale: opts.scale ?? 6 });
   const w = sticker.width, h = sticker.height;
   const shape = sticker.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
 
