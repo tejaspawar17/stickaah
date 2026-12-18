@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { RadioGroup as RadioPrimitive, Switch as SwitchPrimitive } from "radix-ui";
 import {
   ArrowCounterClockwiseIcon,
+  PlusIcon,
+  ShuffleIcon,
   CubeIcon,
   DownloadSimpleIcon,
   DropIcon,
@@ -476,7 +478,7 @@ function CutTool() {
 }
 
 function ObjectTool() {
-  const { view, setView, object, setObject, stickerCount, setStickerCount, stickerSizeMix, setStickerSizeMix } = useEditor();
+  const { view, setView, object, setObject, stickerCount, setStickerCount, stickerSizeMix, setStickerSizeMix, addBombSticker, shuffleBomb } = useEditor();
   return (
     <div className="flex flex-col gap-3">
     <RadioPrimitive.Root
@@ -505,6 +507,15 @@ function ObjectTool() {
       <Row label="Size mix" value={`${stickerSizeMix}%`}>
         <Slider size="sm" aria-label="Sticker size mix" min={0} max={100} step={5} value={[stickerSizeMix]} onValueChange={([v]) => setStickerSizeMix(v)} />
       </Row>
+      <div className="grid grid-cols-2 gap-1.5">
+        <Button variant="secondary" size="sm" disabled={view !== "object"} onClick={addBombSticker}>
+          <PlusIcon /> Add sticker
+        </Button>
+        <Button variant="secondary" size="sm" disabled={view !== "object"} onClick={shuffleBomb}>
+          <ShuffleIcon /> Shuffle
+        </Button>
+      </div>
+      <p className="text-caption text-subtle">Tap a sticker on the object to move, size, rotate or delete it.</p>
     </div>
   );
 }

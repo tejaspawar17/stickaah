@@ -681,6 +681,8 @@ export default function StickerScene() {
       camera={{ position: [0, 0, 4], fov: 35 }}
       gl={{ antialias: true, toneMapping: bomb ? THREE.NoToneMapping : THREE.NeutralToneMapping }}
       shadows
+      // A tap on empty space (or the bare object) ends editing a sticker
+      onPointerMissed={() => useEditor.getState().setBombSelected(null)}
     >
       {bomb ? (
         <React.Suspense fallback={null}>

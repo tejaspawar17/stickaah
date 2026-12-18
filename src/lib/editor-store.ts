@@ -79,6 +79,13 @@ type EditorState = {
   knitSize: number;
   /** Object view: how many stickers (4..12) and how mixed their sizes are (0..100) */
   stickerCount: number;
+  /** Sticker bomb: the sticker being edited (by id), the layout's seed, and "add one" requests */
+  bombSelected: number | null;
+  setBombSelected: (id: number | null) => void;
+  bombSeed: number;
+  shuffleBomb: () => void;
+  bombAddTick: number;
+  addBombSticker: () => void;
   stickerSizeMix: number;
   setStickerCount: (v: number) => void;
   setStickerSizeMix: (v: number) => void;
@@ -123,6 +130,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   seamWrinkles: 40,
   knitSize: 40,
   stickerCount: 7,
+  bombSelected: null,
+  setBombSelected: (bombSelected) => set({ bombSelected }),
+  bombSeed: 7,
+  shuffleBomb: () => set((st) => ({ bombSeed: (st.bombSeed * 48271 + 11) % 2147483647, bombSelected: null })),
+  bombAddTick: 0,
+  addBombSticker: () => set((st) => ({ bombAddTick: st.bombAddTick + 1 })),
   stickerSizeMix: 50,
   setStickerCount: (stickerCount) => set({ stickerCount }),
   setStickerSizeMix: (stickerSizeMix) => set({ stickerSizeMix }),
@@ -134,11 +147,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   setHoloFilm: (holoFilm) => set({ holoFilm }),
   setHoloWhite: (holoWhite) => set({ holoWhite }),
   setStampStyle: (stampStyle) => set({ stampStyle }),
-  setView: (view) => set({ view }),
+  setView: (view) => set({ view, bombSelected: null }),
   setFinish: (finish) => set({ finish }),
   setBorderMm: (borderMm) => set({ borderMm }),
   setSmoothing: (smoothing) => set({ smoothing }),
-  setObject: (object) => set({ object }),
+  setObject: (object) => set({ object, bombSelected: null }),
   setArt: (artSrc, artName) => {
     const old = get().artSrc;
     if (old.startsWith("blob:")) URL.revokeObjectURL(old);

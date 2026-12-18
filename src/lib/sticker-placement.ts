@@ -25,7 +25,51 @@ export type PlaceOptions = {
   aspect: number;
   /** a fixed seed, so the same settings always give the same layout */
   seed?: number;
+  /** stickers already on the model: new ones keep clear of them */
+  existing?: Spot[];
+  /** lay every new sticker at this size instead of picking sizes */
+  fixedSize?: number;
 };
+
+/**
+ * Where one sticker sits: a point on the surface, the way the surface faces
+ * there, the sticker's width (its height follows the art's aspect) and its
+ * turn on the surface. All in the model's resting pose.
+ */
+export type Spot = { point: THREE.Vector3; normal: THREE.Vector3; size: number; spin: number };
+
+/** The model's main body: the mesh with the most vertices. Stickers only go on it. */
+export function mainMesh(meshes: THREE.Mesh[]) {
+  return meshes.reduce((p, q) =>
+    (p.geometry.attributes.position?.count ?? 0) >= (q.geometry.attributes.position?.count ?? 0) ? p : q,
+  );
+}
+
+/** Half the diagonal of a sticker: how close two stickers may come. */
+export const spotRadius = (s: Spot, aspect: number) => Math.hypot(s.size, s.size / aspect) / 2;
+
+/** True when the spot keeps clear of every other sticker. */
+export function clearOf(s: Spot, others: Spot[], aspect: number) {
+  const r = spotRadius(s, aspect);
+  return others.every((q) => s.point.distanceTo(q.point) > (r + spotRadius(q, aspect)) * 0.92);
+}
+
+/**
+ * Lays one sticker on the surface and says whether it passes the same
+ * tests as the automatic layout: the whole sticker landed (not cut, not
+ * doubled over an edge) and it barely stretched.
+ */
+export function layDecal(main: THREE.Mesh, s: Spot, aspect: number, axis: THREE.Vector3) {
+  const w = s.size;
+  const h = s.size / aspect;
+  const look = new THREE.Matrix4().lookAt(s.point.clone().add(s.normal), s.point, axis);
+  const e = new THREE.Euler().setFromRotationMatrix(look);
+  e.z += s.spin;
+  const geometry = new DecalGeometry(main, s.point, e, new THREE.Vector3(w, h, Math.max(w, h) * 0.9));
+  const m = measure(geometry, w, h);
+  const ok = m.covered > 0.985 && m.covered < 1.03 && m.stretch < 1.1 && (m.worst ?? 1) < 1.5;
+  return { geometry, ok };
+}
 
 /** A small, fast, repeatable random number generator. */
 function rng(seed: number) {
@@ -168,12 +212,7 @@ export function placeStickers(
   axis: THREE.Vector3,
   opts: PlaceOptions,
 ) {
-  const main = meshes.reduce((p, q) =>
-    (p.geometry.attributes.position?.count ?? 0) >=
-    (q.geometry.attributes.position?.count ?? 0)
-      ? p
-      : q,
-  );
+  const main = mainMesh(meshes);
   const box = new THREE.Box3();
   meshes.forEach((m) => box.expandByObject(m));
   const big = box.getSize(new THREE.Vector3()).length();
@@ -185,6 +224,7 @@ export function placeStickers(
   // More stickers: a bit smaller each, so they still fit
   const base = big * 0.17 * Math.sqrt(6 / Math.max(6, count));
   const sizes = Array.from({ length: count }, () => {
+    if (opts.fixedSize) return opts.fixedSize;
     const t = rand() - 0.5;
     return THREE.MathUtils.clamp(
       base * Math.pow(2, t * 2.4 * opts.sizeMix),
@@ -195,8 +235,8 @@ export function placeStickers(
   const spins = Array.from({ length: count }, () => (rand() - 0.5) * 1.1);
 
   type Placed = { point: THREE.Vector3; r: number };
-  const placed: Placed[] = [];
-  const out: { geometry: THREE.BufferGeometry; size: number }[] = [];
+  const placed: Placed[] = (opts.existing ?? []).map((q) => ({ point: q.point, r: spotRadius(q, opts.aspect) }));
+  const out: { geometry: THREE.BufferGeometry; size: number; spot: Spot }[] = [];
   const order = (p: Candidate) => {
     // spread out (far from what's placed), with a nudge toward what the camera sees first
     let d = Infinity;
@@ -227,28 +267,10 @@ export function placeStickers(
         if (tries > 14) break;
         if (!roughlyFlat(c, main, meshes, Math.max(w, h))) continue;
         tries++;
-        const look = new THREE.Matrix4().lookAt(
-          c.point.clone().add(c.normal),
-          c.point,
-          axis,
-        );
-        const e = new THREE.Euler().setFromRotationMatrix(look);
-        e.z += spins[s];
-        const g = new DecalGeometry(
-          main,
-          c.point,
-          e,
-          new THREE.Vector3(w, h, Math.max(w, h) * 0.9),
-        );
-        const m = measure(g, w, h);
-        // the whole sticker landed once (not cut, not doubled over an edge) and barely stretched
-        if (
-          m.covered > 0.985 &&
-          m.covered < 1.03 &&
-          m.stretch < 1.1 &&
-          (m.worst ?? 1) < 1.5
-        ) {
-          out.push({ geometry: g, size: k });
+        const spot: Spot = { point: c.point.clone(), normal: c.normal.clone(), size: k, spin: spins[s] };
+        const { geometry: g, ok } = layDecal(main, spot, opts.aspect, axis);
+        if (ok) {
+          out.push({ geometry: g, size: k, spot });
           placed.push({ point: c.point, r });
           done = true;
           break;
