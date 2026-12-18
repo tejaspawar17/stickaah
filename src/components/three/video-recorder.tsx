@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
+import { useEditor } from "@/lib/editor-store";
 import { SPIN_SECONDS, SPIN_TURNS, TILT_LOOP_SECONDS, VIDEO_FPS, VIDEO_SIZES, useVideo, videoMotion } from "@/lib/video-export";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -53,6 +54,11 @@ export function VideoRecorder({ kind }: { kind: "tilt" | "spin" }) {
       const source = new CanvasSource(copy, { codec: "avc", bitrate: QUALITY_HIGH, keyFrameInterval: 1 });
       output.addVideoTrack(source, { frameRate: VIDEO_FPS });
 
+      // Finish editing a sticker first, so its ring and toolbar stay out of the clip
+      if (useEditor.getState().bombSelected !== null) {
+        useEditor.getState().setBombSelected(null);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
       setFrameloop("never");
       await tick();
       try {
