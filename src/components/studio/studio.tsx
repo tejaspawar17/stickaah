@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FINISHES, useEditor } from "@/lib/editor-store";
+import { useVideo } from "@/lib/video-export";
 import { useSpring } from "@/lib/design-tokens";
 import { FINISH_LABEL, OBJECT_META } from "@/components/editor/editor-meta";
 import { ArtworkView } from "./artwork-view";
@@ -82,8 +83,27 @@ function Toast({ message, onDone }: { message: string | null; onDone: () => void
   );
 }
 
+/** Covers the stage while a video records (the 3D buffer is resized for the video meanwhile). */
+function RecordingCover() {
+  const progress = useVideo((s) => s.progress);
+  if (progress === null) return null;
+  return (
+    <div className="absolute inset-0 z-[5] grid place-items-center bg-[var(--surface-base)]/80 backdrop-blur-md" role="status" aria-live="polite">
+      <div className="flex w-56 flex-col items-center gap-3 text-footnote text-foreground">
+        <span className="flex items-center gap-2">
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-[var(--chip-selected-ring)]" />
+          Recording video {Math.round(progress * 100)}%
+        </span>
+        <div className="h-1 w-full overflow-hidden rounded-full bg-surface-field" aria-hidden>
+          <div className="h-full bg-[var(--chip-selected-ring)]" style={{ width: `${progress * 100}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Studio() {
-  const { view, finish, borderMm, object, showArtwork } = useEditor();
+  const { view, finish, sizeMm, object, showArtwork } = useEditor();
   const [toast, setToast] = React.useState<string | null>(null);
   const clearToast = React.useCallback(() => setToast(null), []);
   const picker = useArtPicker(setToast);
@@ -116,7 +136,7 @@ export function Studio() {
   const caption =
     view === "object"
       ? `${OBJECT_META[object].label} · drag to spin`
-      : `${FINISH_LABEL[finish]} · ${borderMm} mm border · move to tilt`;
+      : `${FINISH_LABEL[finish]} · ${+(sizeMm / 10).toFixed(1)} cm · move to tilt`;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -130,6 +150,7 @@ export function Studio() {
           <motion.div key={view} className="h-full" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={smooth}>
             <StickerScene />
           </motion.div>
+          <RecordingCover />
         </main>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--edge)+var(--dock-h)+var(--gap))] z-10 flex justify-center">

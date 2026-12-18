@@ -3,6 +3,8 @@ import { SAMPLE_ART_SRC } from "@/lib/sticker-art";
 import type { StampStyle } from "@/lib/stamp-recipe";
 import type { GlossyFilm } from "@/lib/glossy-film";
 import type { HoloFilm, HoloWhite } from "@/lib/holo-print";
+import type { CutOptions, CutShape } from "@/lib/sticker-art";
+import { useShallow } from "zustand/react/shallow";
 
 /**
  * Editor state for the three-moment flow:
@@ -40,13 +42,26 @@ export type View = "sticker" | "object";
 /** Knit: stitches across the sticker for a Stitch size value (small = many). */
 export const knitAcross = (size: number) => Math.round(80 - size * 0.5);
 
-export const DEFAULTS = { finish: "glossy" as Finish, borderMm: 6, smoothing: 60 };
+/**
+ * Cut defaults. Size is the finished sticker's longest side. A 3 mm border on
+ * a 7.5 cm sticker looks the same as the old 6 mm "unsized" border did
+ * (Tejas, 18 Dec: real size added, so the border is now real millimetres).
+ */
+export const DEFAULTS = { finish: "glossy" as Finish, borderMm: 3, smoothing: 60, sizeMm: 75, cutShape: "contour" as CutShape };
+/** Size presets in the Cut window, in mm */
+export const SIZE_PRESETS = [50, 75, 100] as const;
+export const SIZE_RANGE = { min: 30, max: 300 };
 
 type EditorState = {
   view: View;
   finish: Finish;
   borderMm: number;
   smoothing: number;
+  /** finished sticker's longest side, mm */
+  sizeMm: number;
+  cutShape: CutShape;
+  setSizeMm: (mm: number) => void;
+  setCutShape: (shape: CutShape) => void;
   object: BombObject;
   artSrc: string;
   artName: string;
@@ -85,6 +100,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   finish: DEFAULTS.finish,
   borderMm: DEFAULTS.borderMm,
   smoothing: DEFAULTS.smoothing,
+  sizeMm: DEFAULTS.sizeMm,
+  cutShape: DEFAULTS.cutShape,
+  setSizeMm: (sizeMm) => set({ sizeMm: Math.min(SIZE_RANGE.max, Math.max(SIZE_RANGE.min, Math.round(sizeMm))) }),
+  setCutShape: (cutShape) => set({ cutShape }),
   object: "soda-can",
   artSrc: SAMPLE_ART_SRC,
   artName: "Sample: duck",
@@ -116,6 +135,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ artSrc, artName });
   },
   resetArt: () => get().setArt(SAMPLE_ART_SRC, "Sample: duck"),
-  resetCut: () => set({ borderMm: DEFAULTS.borderMm, smoothing: DEFAULTS.smoothing }),
+  resetCut: () => set({ borderMm: DEFAULTS.borderMm, smoothing: DEFAULTS.smoothing, sizeMm: DEFAULTS.sizeMm, cutShape: DEFAULTS.cutShape }),
   toggleArtwork: () => set((s) => ({ showArtwork: !s.showArtwork })),
 }));
+
+/** The cut settings as one object, for drawSticker and the exports. */
+export const useCut = (): CutOptions =>
+  useEditor(useShallow((s) => ({ borderMm: s.borderMm, smoothing: s.smoothing, sizeMm: s.sizeMm, shape: s.cutShape })));
+
+/** A stable text key for caches (embroidery stitches etc.). */
+export const cutKey = (c: CutOptions) => `${c.borderMm}|${c.smoothing}|${c.sizeMm}|${c.shape}`;

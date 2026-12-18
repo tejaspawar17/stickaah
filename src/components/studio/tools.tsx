@@ -19,13 +19,14 @@ import { Slider } from "@/components/ui/slider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSpring } from "@/lib/design-tokens";
 import { downloadBlob, useHq } from "@/lib/hq-render";
+import { SPIN_SECONDS, SPIN_TURNS, TILT_LOOP_SECONDS, VIDEO_SIZES, useVideo, type VideoSize } from "@/lib/video-export";
 import { GLOSSY_FILMS, GLOSSY_FILM_LABEL, type GlossyFilm } from "@/lib/glossy-film";
 import { HOLO_FILMS, HOLO_FILM_LABEL, HOLO_WHITES, HOLO_WHITE_LABEL, holoPrintFiles, type HoloFilm, type HoloWhite } from "@/lib/holo-print";
 import { STAMP_STYLES, STAMP_STYLE_LABEL, type StampStyle } from "@/lib/stamp-recipe";
-import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
+import { FINISHES, FINISH_GROUPS, OBJECTS, DEFAULTS, SIZE_PRESETS, SIZE_RANGE, useCut, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { FINISH_LABEL, FINISH_SWATCH, OBJECT_META } from "@/components/editor/editor-meta";
 import { cn } from "@/lib/utils";
-import { drawSticker, borderUnits } from "@/lib/sticker-art";
+import { CUT_SHAPES, CUT_SHAPE_LABEL, drawSticker, type CutShape } from "@/lib/sticker-art";
 import { cutLineSvg } from "@/lib/die-cut";
 import { loadImage } from "@/lib/finish-textures";
 import { FloatingWindow } from "./floating-window";
@@ -342,20 +343,131 @@ function Row({ label, value, children }: { label: string; value: string; childre
   );
 }
 
+/** Little outline icons for the cut shapes (Phosphor has no die-cut contour). */
+const SHAPE_ICON: Record<CutShape, React.ReactNode> = {
+  contour: <path d="M6 18c-3-4 0-9 4-9 1-4 7-5 9-1 4 1 5 6 2 9-1 3-5 4-8 3-3 1-6 0-7-2z" />,
+  circle: <circle cx="13" cy="13" r="9" />,
+  rounded: <rect x="4" y="4" width="18" height="18" rx="5" />,
+  rectangle: <rect x="3" y="7" width="20" height="12" rx="1" />,
+};
+
+const cm = (mm: number) => `${+(mm / 10).toFixed(1)} cm`;
+
+/**
+ * The Cut window: real size, the shape of the cut, the white border and
+ * (for contour cuts) how smooth the outline is.
+ */
 function CutTool() {
   const s = useEditor();
-  const changed = s.borderMm !== DEFAULTS.borderMm || s.smoothing !== DEFAULTS.smoothing;
+  const stamp = s.finish === "stamp";
+  const preset = (SIZE_PRESETS as readonly number[]).includes(s.sizeMm);
+  const [custom, setCustom] = React.useState(!preset);
+  const [draft, setDraft] = React.useState(String(s.sizeMm / 10));
+  const changed =
+    s.borderMm !== DEFAULTS.borderMm || s.smoothing !== DEFAULTS.smoothing || s.sizeMm !== DEFAULTS.sizeMm || s.cutShape !== DEFAULTS.cutShape;
+  const commit = (text: string) => {
+    const v = parseFloat(text.replace(",", "."));
+    if (Number.isFinite(v)) s.setSizeMm(v * 10);
+    setDraft(String(useEditor.getState().sizeMm / 10));
+  };
   return (
     <div className="flex flex-col gap-3">
-      <Row label="White border" value={`${s.borderMm}mm`}>
-        <Slider size="sm" aria-label="White border" min={2} max={12} step={1} value={[s.borderMm]} onValueChange={([v]) => s.setBorderMm(v)} />
-      </Row>
-      <Row label="Smoothing" value={`${s.smoothing}%`}>
-        <Slider size="sm" aria-label="Outline smoothing" min={0} max={100} step={5} value={[s.smoothing]} onValueChange={([v]) => s.setSmoothing(v)} />
-      </Row>
+      <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between px-1.5 text-caption">
+          <span className="text-subtle">Size</span>
+          <span className="font-mono text-foreground tabular-nums">{cm(s.sizeMm)}</span>
+        </div>
+        <RadioPrimitive.Root
+          aria-label="Sticker size"
+          value={custom ? "custom" : String(s.sizeMm)}
+          onValueChange={(v) => {
+            if (v === "custom") {
+              setCustom(true);
+              setDraft(String(s.sizeMm / 10));
+              return;
+            }
+            setCustom(false);
+            s.setSizeMm(Number(v));
+          }}
+          className="grid grid-cols-4 gap-1.5"
+        >
+          {SIZE_PRESETS.map((mm) => (
+            <RadioPrimitive.Item key={mm} value={String(mm)} className={cn(OPTION_ITEM, "text-center")}>
+              {mm / 10}
+            </RadioPrimitive.Item>
+          ))}
+          <RadioPrimitive.Item value="custom" className={cn(OPTION_ITEM, "text-center")}>
+            Custom
+          </RadioPrimitive.Item>
+        </RadioPrimitive.Root>
+        {custom && (
+          <label className="flex items-center gap-2 px-1.5 text-caption text-muted">
+            <span>Longest side</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={SIZE_RANGE.min / 10}
+              max={SIZE_RANGE.max / 10}
+              step={0.5}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={(e) => commit(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && commit((e.target as HTMLInputElement).value)}
+              className="h-7 w-20 rounded-[var(--radius-sm)] bg-surface-field px-2 text-right font-mono text-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--border-hairline)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            />
+            <span>cm</span>
+            <span className="ml-auto text-subtle">
+              {SIZE_RANGE.min / 10} to {SIZE_RANGE.max / 10}
+            </span>
+          </label>
+        )}
+      </div>
+
+      <div role="group" aria-label="Shape" className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+        <div className="flex items-center justify-between px-1.5 text-caption">
+          <span className="text-subtle">Shape</span>
+          <span className="text-foreground">{stamp ? "Perforated" : CUT_SHAPE_LABEL[s.cutShape]}</span>
+        </div>
+        <RadioPrimitive.Root
+          aria-label="Cut shape"
+          value={s.cutShape}
+          onValueChange={(v) => s.setCutShape(v as CutShape)}
+          disabled={stamp}
+          className="grid grid-cols-4 gap-1.5 data-[disabled]:opacity-40"
+        >
+          {CUT_SHAPES.map((sh) => (
+            <RadioPrimitive.Item key={sh} value={sh} className={cn(OPTION_ITEM, "flex flex-col items-center gap-1 px-1 py-2 text-center text-caption")}>
+              <svg aria-hidden viewBox="0 0 26 26" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.6}>
+                {SHAPE_ICON[sh]}
+              </svg>
+              {CUT_SHAPE_LABEL[sh]}
+            </RadioPrimitive.Item>
+          ))}
+        </RadioPrimitive.Root>
+        {stamp && <p className="px-1.5 text-caption text-subtle">Stamps keep their perforated edge.</p>}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-3">
+        <Row label="White border" value={`${s.borderMm}mm`}>
+          <Slider size="sm" aria-label="White border" min={1} max={8} step={0.5} value={[s.borderMm]} onValueChange={([v]) => s.setBorderMm(v)} />
+        </Row>
+        {s.cutShape === "contour" && (
+          <Row label="Smoothing" value={`${s.smoothing}%`}>
+            <Slider size="sm" aria-label="Outline smoothing" min={0} max={100} step={5} value={[s.smoothing]} onValueChange={([v]) => s.setSmoothing(v)} />
+          </Row>
+        )}
+      </div>
       <div className="flex items-center justify-between">
         <p className="text-caption text-subtle">The cut is made automatically.</p>
-        <Button variant="ghost" size="xs" disabled={!changed} onClick={s.resetCut}>
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={!changed}
+          onClick={() => {
+            s.resetCut();
+            setCustom(false);
+          }}
+        >
           <ArrowCounterClockwiseIcon /> Reset
         </Button>
       </div>
@@ -394,21 +506,22 @@ const FORMATS = [
   ["pdf", "PDF with cut line", "Print shops, cutters"],
   ["svg", "Cut line SVG", "Cricut, Silhouette"],
   ["glb", "3D model", "GLB for Blender or AR"],
-  ["story", "Instagram story", "1080 × 1920"],
+  ["video", "Video", "MP4 loop, for Instagram"],
 ] as const;
 
 /** Cut line SVG: the same smooth outline the white border uses, in mm. */
 function CutSvgExport() {
-  const { artSrc, borderMm, smoothing, finish } = useEditor();
+  const { artSrc, finish } = useEditor();
+  const cut = useCut();
   const [busy, setBusy] = React.useState(false);
   const run = async () => {
     setBusy(true);
     try {
       const art = await loadImage(artSrc);
       if (!art) return;
-      const layout = drawSticker(document.createElement("canvas"), { borderMm, scale: 1, art, smoothing });
-      if (!layout.cut?.length) return;
-      const svg = cutLineSvg(layout.cut, borderUnits(1));
+      const layout = drawSticker(document.createElement("canvas"), { ...cut, scale: 1, art });
+      if (!layout.cut?.length || !layout.unitsPerMm) return;
+      const svg = cutLineSvg(layout.cut, layout.unitsPerMm);
       downloadBlob(new Blob([svg], { type: "image/svg+xml" }), "stickaah-cut-line.svg");
     } finally {
       setBusy(false);
@@ -439,6 +552,8 @@ function ExportTool() {
       </RadioPrimitive.Root>
       {format === "svg" ? (
         <CutSvgExport />
+      ) : format === "video" ? (
+        <VideoExport />
       ) : (
         <Button variant="secondary" size="sm" disabled title="Downloads arrive in a later round">
           <DownloadSimpleIcon /> Download (coming soon)
@@ -450,19 +565,75 @@ function ExportTool() {
   );
 }
 
+/**
+ * Video: a looping MP4 of the live view. A tilt loop for the single
+ * sticker, two eased turns for the sticker bomb.
+ */
+function VideoExport() {
+  const record = useVideo((s) => s.record);
+  const progress = useVideo((s) => s.progress);
+  const setProgress = useVideo((s) => s.setProgress);
+  const view = useEditor((s) => s.view);
+  const finish = useEditor((s) => s.finish);
+  const [size, setSize] = React.useState<VideoSize>("square");
+  const [error, setError] = React.useState<string | null>(null);
+  const busy = progress !== null;
+  const run = async () => {
+    if (!record) return;
+    setError(null);
+    setProgress(0);
+    try {
+      const blob = await record(size, setProgress);
+      downloadBlob(blob, `stickaah-${view === "object" ? "spin" : finish}-${size}.mp4`);
+    } catch (e) {
+      console.error("Video export failed", e);
+      setError(
+        e instanceof Error && e.message === "no-mp4"
+          ? "This browser can't make MP4 files. Try Chrome, Edge or Safari."
+          : "That video failed. Try again, or try a smaller size.",
+      );
+    } finally {
+      setProgress(null);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <RadioPrimitive.Root aria-label="Video size" value={size} onValueChange={(v) => setSize(v as VideoSize)} className="grid grid-cols-3 gap-1.5">
+        {(Object.keys(VIDEO_SIZES) as VideoSize[]).map((k) => (
+          <RadioPrimitive.Item key={k} value={k} disabled={busy} className={cn(OPTION_ITEM, "flex flex-col items-center gap-1 px-1 py-2 text-center")}>
+            <span aria-hidden className="grid size-5 place-items-center">
+              <span
+                className="rounded-[3px] border-[1.5px] border-current"
+                style={{ width: Math.round((18 * VIDEO_SIZES[k].w) / Math.max(VIDEO_SIZES[k].w, VIDEO_SIZES[k].h)), height: Math.round((18 * VIDEO_SIZES[k].h) / Math.max(VIDEO_SIZES[k].w, VIDEO_SIZES[k].h)) }}
+              />
+            </span>
+            {VIDEO_SIZES[k].label}
+          </RadioPrimitive.Item>
+        ))}
+      </RadioPrimitive.Root>
+      <Button variant="secondary" size="sm" disabled={!record || busy} onClick={run}>
+        <DownloadSimpleIcon /> {busy ? `Recording ${Math.round((progress ?? 0) * 100)}%` : "Download video"}
+      </Button>
+      <p className="text-caption text-subtle">
+        {error ??
+          `${VIDEO_SIZES[size].sub}. ${view === "object" ? `Two smooth turns, about ${Math.round(SPIN_SECONDS * SPIN_TURNS)} s` : `A gentle tilt, ${TILT_LOOP_SECONDS} s`}, loops cleanly.`}
+      </p>
+    </div>
+  );
+}
+
 /** Holo finish only: the two files a print shop needs for holographic vinyl. */
 function HoloPrintExport() {
   const finish = useEditor((s) => s.finish);
   const artSrc = useEditor((s) => s.artSrc);
   const holoWhite = useEditor((s) => s.holoWhite);
-  const borderMm = useEditor((s) => s.borderMm);
-  const smoothing = useEditor((s) => s.smoothing);
+  const cut = useCut();
   const [busy, setBusy] = React.useState(false);
   if (finish !== "holo") return null;
   const run = async () => {
     setBusy(true);
     try {
-      const { colour, whiteInk } = await holoPrintFiles(artSrc, { mode: holoWhite, borderMm, smoothing });
+      const { colour, whiteInk } = await holoPrintFiles(artSrc, { mode: holoWhite, ...cut });
       downloadBlob(colour, "stickaah-holo-colour.png");
       setTimeout(() => downloadBlob(whiteInk, "stickaah-holo-white-ink.png"), 400);
     } catch (e) {

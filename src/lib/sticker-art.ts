@@ -19,11 +19,135 @@ function cssVar(name: string, fallback: string) {
   return v || fallback;
 }
 
-/** Pixels of white border in sticker units for a border width in mm. */
 /** Cut outline from the last die-cut sticker drawn (sticker units). */
 export let lastCutLoops: Pt[][] = [];
 
-export const borderUnits = (mm: number) => mm * 2.4;
+/**
+ * The shape of the cut. Contour follows the art (the classic die-cut);
+ * the others are fixed shapes laid around the art.
+ */
+export const CUT_SHAPES = ["contour", "circle", "rounded", "rectangle"] as const;
+export type CutShape = (typeof CUT_SHAPES)[number];
+export const CUT_SHAPE_LABEL: Record<CutShape, string> = {
+  contour: "Contour",
+  circle: "Circle",
+  rounded: "Rounded",
+  rectangle: "Rectangle",
+};
+
+/** Everything that decides the cut: real size, border, outline smoothing and shape. */
+export type CutOptions = { borderMm: number; smoothing: number; sizeMm: number; shape: CutShape };
+
+/**
+ * Where the art sits and how many sticker units make a millimetre, so the
+ * finished sticker's longest side is exactly `sizeMm`. The sticker is laid
+ * out in a fixed 400 x 354 unit box; the scale changes with the size, so a
+ * 3 mm border is thicker on a 5 cm sticker than on a 10 cm one, like in print.
+ */
+function fitCut(bounds: ArtBounds, cut: CutOptions) {
+  const L = Math.max(10, cut.sizeMm);
+  const b = Math.min(cut.borderMm, L / 4);
+  const margin = 3; // keep the outline off the canvas edge
+  if (cut.shape === "circle") {
+    // The art's farthest opaque pixel from its centre sits one border inside the circle
+    const u = (Math.min(STICKER_W, STICKER_H) - margin * 2) / L;
+    const k = ((L / 2 - b) * u) / bounds.radius;
+    const w = bounds.w * k, h = bounds.h * k;
+    return { u, b, x: (STICKER_W - w) / 2, y: (STICKER_H - h) / 2, w, h, wMm: L, hMm: L };
+  }
+  // Contour, rounded and rectangle: art box plus a border all round, longest side = L
+  const amax = Math.max(bounds.w, bounds.h);
+  const wMm = (bounds.w / amax) * (L - 2 * b) + 2 * b;
+  const hMm = (bounds.h / amax) * (L - 2 * b) + 2 * b;
+  const u = Math.min((STICKER_W - margin * 2) / wMm, (STICKER_H - margin * 2) / hMm);
+  const w = (wMm - 2 * b) * u, h = (hMm - 2 * b) * u;
+  return { u, b, x: (STICKER_W - w) / 2, y: (STICKER_H - h) / 2, w, h, wMm, hMm };
+}
+
+type ArtBounds = { sx: number; sy: number; sw: number; sh: number; w: number; h: number; radius: number };
+const boundsCache = new WeakMap<HTMLImageElement, ArtBounds>();
+
+/**
+ * The opaque part of the art (uploads often carry empty margins), and how
+ * far its farthest opaque pixel is from the centre (for circle cuts).
+ * Measured on a small copy, in the image's own pixels.
+ */
+export function artBounds(art: HTMLImageElement): ArtBounds {
+  const hit = boundsCache.get(art);
+  if (hit) return hit;
+  const S = 256 / Math.max(art.width, art.height);
+  const cw = Math.max(1, Math.round(art.width * S)), ch = Math.max(1, Math.round(art.height * S));
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(art, 0, 0, cw, ch);
+  const d = g.getImageData(0, 0, cw, ch).data;
+  let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+  for (let y = 0; y < ch; y++)
+    for (let x = 0; x < cw; x++)
+      if (d[(y * cw + x) * 4 + 3] > 24) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = cw - 1; y1 = ch - 1; }
+  // one small-copy pixel of slack so nothing gets trimmed
+  x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(cw - 1, x1 + 1); y1 = Math.min(ch - 1, y1 + 1);
+  const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2;
+  let r2 = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++)
+      if (d[(y * cw + x) * 4 + 3] > 24) {
+        // farthest corner of the pixel
+        const dx = Math.abs(x + 0.5 - cx) + 0.5, dy = Math.abs(y + 0.5 - cy) + 0.5;
+        r2 = Math.max(r2, dx * dx + dy * dy);
+      }
+  const out: ArtBounds = {
+    sx: x0 / S, sy: y0 / S, sw: (x1 - x0 + 1) / S, sh: (y1 - y0 + 1) / S,
+    w: (x1 - x0 + 1) / S, h: (y1 - y0 + 1) / S,
+    radius: Math.sqrt(r2) / S,
+  };
+  boundsCache.set(art, out);
+  return out;
+}
+
+/** A fixed cut shape as one outline loop in sticker units. */
+function shapeLoop(shape: Exclude<CutShape, "contour">, fit: ReturnType<typeof fitCut>): Pt[] {
+  const cx = STICKER_W / 2, cy = STICKER_H / 2;
+  if (shape === "circle") {
+    const r = (fit.wMm / 2) * fit.u, n = 240;
+    return Array.from({ length: n }, (_, i) => ({ x: cx + r * Math.cos((i / n) * Math.PI * 2), y: cy + r * Math.sin((i / n) * Math.PI * 2) }));
+  }
+  const hw = (fit.wMm / 2) * fit.u, hh = (fit.hMm / 2) * fit.u;
+  // Rectangle keeps a tiny 1 mm radius, like a real cutter; Rounded is a soft 18% of the short side
+  const r = shape === "rectangle" ? Math.min(1 * fit.u, hw, hh) : Math.min(hw, hh) * 0.36;
+  const pts: Pt[] = [];
+  const corners: [number, number, number][] = [
+    [cx + hw - r, cy + hh - r, 0],
+    [cx - hw + r, cy + hh - r, Math.PI / 2],
+    [cx - hw + r, cy - hh + r, Math.PI],
+    [cx + hw - r, cy - hh + r, (Math.PI * 3) / 2],
+  ];
+  // outlinePath draws smooth curves through the points, so sample edges densely
+  const step = 2;
+  for (let c = 0; c < 4; c++) {
+    const [ox, oy, a0] = corners[c];
+    const arcN = Math.max(2, Math.ceil((r * Math.PI) / 2 / step));
+    for (let i = 0; i <= arcN; i++) {
+      const a = a0 + (i / arcN) * (Math.PI / 2);
+      pts.push({ x: ox + r * Math.cos(a), y: oy + r * Math.sin(a) });
+    }
+    const [nx, ny] = corners[(c + 1) % 4];
+    const a1 = a0 + Math.PI / 2;
+    const sx = ox + r * Math.cos(a1), sy = oy + r * Math.sin(a1);
+    const ex = nx + r * Math.cos(a1), ey = ny + r * Math.sin(a1);
+    const len = Math.hypot(ex - sx, ey - sy), n = Math.floor(len / step);
+    for (let i = 1; i < n; i++) pts.push({ x: sx + ((ex - sx) * i) / n, y: sy + ((ey - sy) * i) / n });
+  }
+  return pts;
+}
 
 export function drawSticker(
   canvas: HTMLCanvasElement,
@@ -33,7 +157,9 @@ export function drawSticker(
     stamp = false,
     art = null,
     smoothing = 60,
-  }: { borderMm: number; scale?: number; stamp?: boolean; art?: HTMLImageElement | null; smoothing?: number },
+    sizeMm = 75,
+    shape = "contour",
+  }: { scale?: number; stamp?: boolean; art?: HTMLImageElement | null } & Pick<CutOptions, "borderMm"> & Partial<CutOptions>,
 ) {
   const pad = 40;
   canvas.width = (STICKER_W + pad * 2) * scale;
@@ -80,15 +206,16 @@ export function drawSticker(
   }
 
   if (art) {
-    const artRect = drawDieCut(ctx, art, paper, borderUnits(borderMm), scale, smoothing / 100);
-    return { pad, scale, artRect, border: borderUnits(borderMm), cut: artRect.loops };
+    const fit = fitCut(artBounds(art), { borderMm, smoothing, sizeMm, shape });
+    const artRect = drawDieCut(ctx, art, paper, fit, shape, smoothing / 100);
+    return { pad, scale, artRect, border: fit.b * fit.u, cut: artRect.loops, unitsPerMm: fit.u, sizeMm: { w: fit.wMm, h: fit.hMm } };
   }
 
   // Die-cut white border
   ctx.lineJoin = "round";
   ctx.strokeStyle = paper;
   ctx.fillStyle = paper;
-  ctx.lineWidth = borderUnits(borderMm) * 2;
+  ctx.lineWidth = borderMm * 2.4 * 2;
   ctx.stroke(blob);
   ctx.fill(blob);
 
@@ -226,15 +353,17 @@ function drawDieCut(
   ctx: CanvasRenderingContext2D,
   art: HTMLImageElement,
   paper: string,
-  border: number,
-  scale: number,
+  fit: ReturnType<typeof fitCut>,
+  shape: CutShape,
   smooth: number,
 ) {
-  // Fit the art inside the sticker box, leaving room for the border
-  const room = border + 2;
-  const k = Math.min((STICKER_W - room * 2) / art.width, (STICKER_H - room * 2) / art.height);
-  const w = art.width * k, h = art.height * k;
-  const x = (STICKER_W - w) / 2, y = (STICKER_H - h) / 2;
+  const scale = ctx.getTransform().a;
+  const border = fit.b * fit.u;
+  // The art's opaque part fills the fitted box; any empty margin in the file is dropped
+  const bd = artBounds(art);
+  const kx = fit.w / bd.w, ky = fit.h / bd.h;
+  const w = art.width * kx, h = art.height * ky;
+  const x = fit.x - bd.sx * kx, y = fit.y - bd.sy * ky;
 
   // Silhouette in paper colour, at full device resolution
   const sil = document.createElement("canvas");
@@ -251,6 +380,9 @@ function drawDieCut(
   // The grid margin must fit the grown shape (border + arc radius) or the
   // arcs get clipped at the grid edge.
   const CELLS = 2, M = Math.ceil(border * (1.2 + 1.6 * smooth)) + 8;
+  let loops: Pt[][];
+  if (shape !== "contour") loops = [shapeLoop(shape, fit)];
+  else {
   const gw = Math.ceil((STICKER_W + M * 2) * CELLS), gh = Math.ceil((STICKER_H + M * 2) * CELLS);
   const g = document.createElement("canvas");
   g.width = gw;
@@ -260,9 +392,10 @@ function drawDieCut(
   const gd = gc.getImageData(0, 0, gw, gh).data;
   const alpha = new Uint8Array(gw * gh);
   for (let i = 0; i < gw * gh; i++) alpha[i] = gd[i * 4 + 3];
-  const loops = dieCutOutline(alpha, gw, gh, { cell: 1 / CELLS, border, smooth });
+  loops = dieCutOutline(alpha, gw, gh, { cell: 1 / CELLS, border, smooth });
   // back to sticker units
   for (const l of loops) for (const p of l) { p.x -= M; p.y -= M; }
+  }
 
   // Lay the border down with a hard edge: the 3D sticker uses alpha
   // testing, and soft edge pixels would pick up dark fringes.

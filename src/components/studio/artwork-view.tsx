@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useEditor } from "@/lib/editor-store";
+import { useCut, useEditor } from "@/lib/editor-store";
 import { drawSticker } from "@/lib/sticker-art";
 import { drawStamp } from "@/lib/stamp-recipe";
 import { loadImage } from "@/lib/finish-textures";
@@ -9,7 +9,8 @@ import { outlinePath } from "@/lib/die-cut";
 
 /** Flat artwork with the die-cut line drawn as a dashed path. */
 export function ArtworkView() {
-  const { borderMm, smoothing, finish, artSrc, stampStyle } = useEditor();
+  const { finish, artSrc, stampStyle } = useEditor();
+  const cut = useCut();
   const ref = React.useRef<HTMLCanvasElement>(null);
   React.useEffect(() => {
     const c = ref.current;
@@ -20,7 +21,7 @@ export function ArtworkView() {
       if (cancelled) return;
       if (finish === "stamp") drawStamp(c, { art, style: stampStyle, scale: 2 });
       else {
-        const layout = drawSticker(c, { borderMm, scale: 2, art, smoothing });
+        const layout = drawSticker(c, { ...cut, scale: 2, art });
         if (layout.cut) {
           // dashed cut line, like a print proof
           const ctx = c.getContext("2d")!;
@@ -38,7 +39,7 @@ export function ArtworkView() {
     return () => {
       cancelled = true;
     };
-  }, [borderMm, smoothing, finish, artSrc, stampStyle]);
+  }, [cut, finish, artSrc, stampStyle]);
   return (
     <div className="flex h-full w-full items-center justify-center p-6">
       <canvas
