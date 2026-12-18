@@ -32,7 +32,8 @@ export const FINISH_GROUPS: { label: string; finishes: Finish[] }[] = [
 ];
 export const FINISHES: Finish[] = FINISH_GROUPS.flatMap((g) => g.finishes);
 
-export const OBJECTS = ["soda-can", "lemon", "traffic-cone", "floppy-disk"] as const;
+/** Sticker-bomb models: Tejas's Blender "Step-up" scenes, exported to public/models (scripts/blender). */
+export const OBJECTS = ["cone", "lime", "drain-cleaner", "stone", "barrier", "jerrycan"] as const;
 export type BombObject = (typeof OBJECTS)[number];
 
 export type View = "sticker" | "object";
@@ -61,6 +62,11 @@ type EditorState = {
   seamWrinkles: number;
   /** Knit stitch size, 0 (small) .. 100 (large) */
   knitSize: number;
+  /** Object view: how many stickers (4..12) and how mixed their sizes are (0..100) */
+  stickerCount: number;
+  stickerSizeMix: number;
+  setStickerCount: (v: number) => void;
+  setStickerSizeMix: (v: number) => void;
   setKnitSize: (v: number) => void;
   setInflate: (on: boolean) => void;
   setPuffiness: (v: number) => void;
@@ -85,7 +91,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   finish: DEFAULTS.finish,
   borderMm: DEFAULTS.borderMm,
   smoothing: DEFAULTS.smoothing,
-  object: "soda-can",
+  object: "cone",
   artSrc: SAMPLE_ART_SRC,
   artName: "Sample: duck",
   showArtwork: false,
@@ -97,6 +103,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   puffiness: 60,
   seamWrinkles: 40,
   knitSize: 40,
+  stickerCount: 7,
+  stickerSizeMix: 50,
+  setStickerCount: (stickerCount) => set({ stickerCount }),
+  setStickerSizeMix: (stickerSizeMix) => set({ stickerSizeMix }),
   setKnitSize: (knitSize) => set({ knitSize }),
   setInflate: (inflate) => set({ inflate }),
   setPuffiness: (puffiness) => set({ puffiness }),

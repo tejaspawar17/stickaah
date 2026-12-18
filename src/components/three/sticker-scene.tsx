@@ -6,14 +6,12 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   ContactShadows,
-  Decal,
   Environment,
   Lightformer,
-  OrbitControls,
-  RoundedBox,
 } from "@react-three/drei";
 import { knitAcross, useEditor, type BombObject, type Finish } from "@/lib/editor-store";
 import { HqRenderer } from "./hq-renderer";
+import { BlenderStudio } from "./blender-studio";
 import { applyMockup, drawSticker } from "@/lib/sticker-art";
 import { PAPER_SCANS, TEXTURE_SETS, loadImage } from "@/lib/finish-textures";
 import { comicRecipe, crumpledRecipe, glossyGrain, paperRecipe } from "@/lib/finish-recipes";
@@ -655,153 +653,12 @@ function TiltingSticker({ finish, borderMm }: { finish: Finish; borderMm: number
   );
 }
 
-const DECALS: Record<BombObject, { p: [number, number, number]; s: number; spin: number }[]> = {
-  "soda-can": [
-    { p: [0, 0.25, 0.62], s: 0.95, spin: 0.1 },
-    { p: [0.55, -0.45, 0.3], s: 0.7, spin: -0.3 },
-    { p: [-0.5, -0.35, 0.36], s: 0.65, spin: 0.4 },
-    { p: [-0.3, 0.7, -0.52], s: 0.7, spin: 0.2 },
-  ],
-  lemon: [
-    { p: [0, 0.15, 0.8], s: 0.75, spin: -0.15 },
-    { p: [0.55, -0.35, 0.5], s: 0.55, spin: 0.35 },
-    { p: [-0.45, 0.55, 0.45], s: 0.5, spin: -0.4 },
-  ],
-  "traffic-cone": [
-    { p: [0, 0.05, 0.42], s: 0.55, spin: 0.1 },
-    { p: [0.3, -0.45, 0.45], s: 0.5, spin: -0.3 },
-    { p: [-0.35, -0.3, 0.42], s: 0.45, spin: 0.4 },
-  ],
-  "floppy-disk": [
-    { p: [0, -0.25, 0.04], s: 0.95, spin: -0.08 },
-    { p: [0.45, 0.45, 0.04], s: 0.45, spin: 0.35 },
-  ],
-};
-
-let lemonGeo: THREE.LatheGeometry | null = null;
-/** A lemon silhouette: an ellipsoid body with a small point at each end. */
-function lemonGeometry() {
-  if (lemonGeo) return lemonGeo;
-  const pts: THREE.Vector2[] = [];
-  const N = 80;
-  for (let i = 0; i <= N; i++) {
-    const y = -1.15 + (2.3 * i) / N;
-    const a = Math.abs(y);
-    const body = 0.84 * Math.sqrt(Math.max(0, 1 - (a / 1.0) ** 2));
-    const tip = a > 0.85 ? 0.16 * Math.max(0, 1 - (a - 0.95) / 0.2) : 0;
-    pts.push(new THREE.Vector2(Math.max(body, tip, 0.0001), y));
-  }
-  pts[0].x = 0;
-  pts[N].x = 0;
-  lemonGeo = new THREE.LatheGeometry(pts, 96);
-  lemonGeo.computeVertexNormals();
-  return lemonGeo;
-}
-
-function decalRotation([x, y, z]: [number, number, number], spin: number) {
-  const n = new THREE.Vector3(x, y * 0.4, z).normalize();
-  const m = new THREE.Matrix4().lookAt(n, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
-  const e = new THREE.Euler().setFromRotationMatrix(m);
-  e.z += spin;
-  return e;
-}
-
-function StickerDecals({ object, texture, props, variant }: { object: BombObject; texture: THREE.Texture; props: Partial<THREE.MeshPhysicalMaterialParameters>; variant: string }) {
-  return (
-    <>
-      {DECALS[object].map((d, i) => (
-        <Decal key={`${object}-${i}`} position={d.p} rotation={decalRotation(d.p, d.spin)} scale={[d.s, d.s * 0.875, 1]}>
-          <meshPhysicalMaterial
-            key={variant}
-            map={texture}
-            transparent
-            alphaTest={0.5}
-            polygonOffset
-            polygonOffsetFactor={-10}
-            depthTest
-            {...props}
-          />
-        </Decal>
-      ))}
-    </>
-  );
-}
-
-/** Shrinks the 3D object on narrow screens so it never overflows. */
-function FitToView({ children }: { children: React.ReactNode }) {
-  const viewport = useThree((st) => st.viewport);
-  const k = Math.min(1, viewport.width / 2.6, viewport.height / 2.7);
-  return <group scale={k}>{children}</group>;
-}
-
-function BombedObject({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
-  const maps = useFinishMaps();
+/** The Object view: the sticker on one of Tejas's Blender models, in his studio light. */
+function BombStudio({ object, finish, borderMm }: { object: BombObject; finish: Finish; borderMm: number }) {
   const { texture, aspect, surface, shade } = useStickerTexture(borderMm, finish);
   const props = useFinishProps(finish, texture, aspect, surface, shade);
   const variant = useFilmVariant(finish);
-  const decals = <StickerDecals object={object} texture={texture} props={props} variant={variant} />;
-
-  switch (object) {
-    case "soda-can":
-      return (
-        <group position-y={0.1}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.62, 0.62, 1.9, 96, 1]} />
-            <meshPhysicalMaterial color="#c9cbd1" metalness={1} roughness={0.22} clearcoat={0.4} />
-            {decals}
-          </mesh>
-          <mesh position-y={1.0}>
-            <cylinderGeometry args={[0.5, 0.62, 0.1, 96]} />
-            <meshPhysicalMaterial color="#b9bbc2" metalness={1} roughness={0.3} />
-          </mesh>
-          <mesh position-y={-1.0}>
-            <cylinderGeometry args={[0.62, 0.52, 0.1, 96]} />
-            <meshPhysicalMaterial color="#b9bbc2" metalness={1} roughness={0.3} />
-          </mesh>
-        </group>
-      );
-    case "lemon":
-      return (
-        <group rotation-z={0.35}>
-          <mesh castShadow geometry={lemonGeometry()}>
-            <meshPhysicalMaterial
-              color="#f3c81c"
-              roughness={0.5}
-              clearcoat={0.25}
-              normalMap={maps.grain}
-              normalScale={new THREE.Vector2(0.15, 0.15)}
-            />
-            {decals}
-          </mesh>
-        </group>
-      );
-    case "traffic-cone":
-      return (
-        <group position-y={-0.1}>
-          <mesh position-y={0.15} castShadow>
-            <coneGeometry args={[0.72, 1.9, 96, 1, true]} />
-            <meshPhysicalMaterial color="#ff5a1f" roughness={0.45} clearcoat={0.5} side={THREE.DoubleSide} />
-            {decals}
-          </mesh>
-          <RoundedBox args={[1.8, 0.12, 1.8]} radius={0.05} position-y={-0.85}>
-            <meshPhysicalMaterial color="#ff5a1f" roughness={0.5} />
-          </RoundedBox>
-        </group>
-      );
-    case "floppy-disk":
-      return (
-        <group rotation={[-0.25, 0.3, 0.08]}>
-          <RoundedBox args={[1.9, 1.9, 0.07]} radius={0.03} castShadow>
-            <meshPhysicalMaterial color="#ff2e55" roughness={0.35} clearcoat={0.6} transmission={0.25} thickness={0.1} />
-            {decals}
-          </RoundedBox>
-          <mesh position={[0.1, 0.62, 0.04]}>
-            <boxGeometry args={[1, 0.62, 0.02]} />
-            <meshPhysicalMaterial color="#d9dadf" metalness={1} roughness={0.28} />
-          </mesh>
-        </group>
-      );
-  }
+  return <BlenderStudio object={object} sticker={{ texture, aspect, props, variant }} />;
 }
 
 export default function StickerScene() {
@@ -811,23 +668,22 @@ export default function StickerScene() {
     <Canvas
       key={bomb ? "bomb" : "tilt"}
       dpr={[1, 1.75]}
-      camera={{ position: [0, 0, bomb ? 4.6 : 4], fov: 35 }}
-      gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
+      camera={{ position: [0, 0, 4], fov: 35 }}
+      gl={{ antialias: true, toneMapping: bomb ? THREE.NoToneMapping : THREE.NeutralToneMapping }}
       shadows
     >
-      <Lights finish={finish} />
       {bomb ? (
-        <>
-          <FitToView>
-            <BombedObject object={object} finish={finish} borderMm={borderMm} />
-          </FitToView>
-          <OrbitControls enablePan={false} minDistance={3} maxDistance={7} autoRotate autoRotateSpeed={0.8} />
-        </>
+        <React.Suspense fallback={null}>
+          <BombStudio object={object} finish={finish} borderMm={borderMm} />
+        </React.Suspense>
       ) : (
-        <TiltingSticker finish={finish} borderMm={borderMm} />
+        <>
+          <Lights finish={finish} />
+          <TiltingSticker finish={finish} borderMm={borderMm} />
+          <ContactShadows name="contact-shadows" position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} frames={1} />
+        </>
       )}
       <HqRenderer />
-      <ContactShadows name="contact-shadows" position={[0, -1.35, 0]} opacity={0.5} scale={8} blur={2.6} far={3} frames={bomb ? Infinity : 1} />
     </Canvas>
   );
 }

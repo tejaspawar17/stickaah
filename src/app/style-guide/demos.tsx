@@ -51,7 +51,7 @@ export function StyleGuideDemos() {
   const [smooth, setSmooth] = React.useState([60]);
   const [view, setView] = React.useState("sticker");
   const [finish, setFinish] = React.useState("holo");
-  const [object, setObject] = React.useState("lemon");
+  const [object, setObject] = React.useState("lime");
   const [format, setFormat] = React.useState("png");
 
   return (

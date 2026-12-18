@@ -115,7 +115,7 @@ export function Studio() {
 
   const caption =
     view === "object"
-      ? `${OBJECT_META[object].label} · drag to spin`
+      ? `${OBJECT_META[object].label} · spinning`
       : `${FINISH_LABEL[finish]} · ${borderMm} mm border · move to tilt`;
 
   return (
