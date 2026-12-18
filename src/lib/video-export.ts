@@ -21,7 +21,7 @@ export const TILT_LOOP_SECONDS = 4;
  * 360° over frames 1–60 at 24 fps with an eased start and stop. Two turns,
  * so the clip is long enough for an Instagram reel (3 s minimum).
  */
-export const SPIN_SECONDS = 60 / 24 + 1 / 24;
+export const SPIN_SECONDS = 60 / 24;
 export const SPIN_TURNS = 2;
 
 /**
